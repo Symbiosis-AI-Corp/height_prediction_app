@@ -1,15 +1,15 @@
 import { useAuth } from "@clerk/clerk-expo";
-import { Link, useLocalSearchParams, useRouter } from "expo-router";
-import { ScrollView, StyleSheet, Text, View } from "react-native";
+import { Link, useIsFocused, useLocalSearchParams } from "expo-router";
+import { ScrollView, StyleSheet, Text } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 
 import type { PredictRequest } from "@notch/core";
 
-import { useEntitlements } from "@/components/entitlements";
+import { AdsBanner } from "@/components/AdsBanner";
 import { useTranslations } from "@/components/i18n";
 import { PredictionForm } from "@/components/PredictionForm";
 import { ScreenHeader } from "@/components/ScreenHeader";
-import { Button, Card, fontSize, theme } from "@/components/ui";
+import { Card, fontSize, theme } from "@/components/ui";
 
 function first(value: string | string[] | undefined): string | undefined {
   return Array.isArray(value) ? value[0] : value;
@@ -18,11 +18,11 @@ function first(value: string | string[] | undefined): string | undefined {
 export default function PredictScreen() {
   const insets = useSafeAreaInsets();
   const t = useTranslations();
-  const router = useRouter();
   const { isSignedIn } = useAuth();
-  const { isPremium } = useEntitlements();
 
+  const isFocused = useIsFocused();
   const params = useLocalSearchParams();
+  const showTestBanner = isFocused && Object.keys(params).length === 0;
   const initial: Partial<Record<keyof PredictRequest, string>> = {
     sex: first(params.sex),
     height_cm: first(params.height_cm),
@@ -68,16 +68,7 @@ export default function PredictScreen() {
         </Card>
       ) : null}
 
-      {isSignedIn && !isPremium ? (
-        <Card tone="muted" padding="md">
-          <View style={styles.upgradeRow}>
-            <Text style={styles.guestText}>{t.paywall.subtitle}</Text>
-            <Button size="sm" onPress={() => router.push("/paywall")}>
-              {t.paywall.upgrade}
-            </Button>
-          </View>
-        </Card>
-      ) : null}
+      {showTestBanner ? <AdsBanner /> : null}
 
       <PredictionForm initial={initial} initialChildId={first(params.child)} />
     </ScrollView>
@@ -96,5 +87,4 @@ const styles = StyleSheet.create({
     color: theme.semantic.textSecondary,
   },
   guestLink: { fontWeight: "600", color: theme.color.primary[700] },
-  upgradeRow: { gap: theme.space[3] },
 });

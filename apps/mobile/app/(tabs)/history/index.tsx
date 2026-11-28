@@ -11,10 +11,6 @@ import {
   type SavedPredictionSummary,
 } from "@notch/core";
 
-import {
-  FREE_HISTORY_LIMIT,
-  useEntitlements,
-} from "@/components/entitlements";
 import { useI18n } from "@/components/i18n";
 import { RequireAuth } from "@/components/RequireAuth";
 import { useUnits } from "@/components/units";
@@ -33,15 +29,9 @@ function History() {
   const router = useRouter();
   const { locale, t } = useI18n();
   const { units } = useUnits();
-  const { isPremium } = useEntitlements();
   const [predictions, setPredictions] = useState<SavedPredictionSummary[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
-  const visible = isPremium
-    ? predictions
-    : predictions.slice(0, FREE_HISTORY_LIMIT);
-  const historyCapped =
-    !isPremium && predictions.length > FREE_HISTORY_LIMIT;
 
   useFocusEffect(
     useCallback(() => {
@@ -101,18 +91,7 @@ function History() {
         />
       ) : null}
 
-      {historyCapped ? (
-        <Card tone="muted" padding="md">
-          <View style={styles.rowGap}>
-            <Text style={styles.body}>{t.paywall.lockedHistory}</Text>
-            <Button size="sm" onPress={() => router.push("/paywall")}>
-              {t.paywall.upgrade}
-            </Button>
-          </View>
-        </Card>
-      ) : null}
-
-      {visible.map((p) => (
+      {predictions.map((p) => (
         <Card key={p.id} padding="md">
           <View style={styles.rowGap}>
             <Text style={styles.body}>

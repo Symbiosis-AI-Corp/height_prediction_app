@@ -540,7 +540,7 @@ const en = {
    */
   birth: {
     navLabel: "Baby",
-    title: "A baby's adult height",
+    title: "My baby's adult height",
     subtitle:
       "Estimate how tall a newborn — or a baby not yet born — is likely to be as an adult, from the parents' heights.",
     statusLegend: "Is the baby born?",
@@ -1117,7 +1117,7 @@ const zhCN: Dictionary = {
 
   birth: {
     navLabel: "婴儿",
-    title: "婴儿的成年身高",
+    title: "我宝宝的成年身高",
     subtitle:
       "根据父母的身高，估算新生儿——或尚未出生的宝宝——成年后的大致身高。",
     statusLegend: "宝宝出生了吗？",

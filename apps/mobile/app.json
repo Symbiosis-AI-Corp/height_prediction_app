@@ -12,8 +12,7 @@
       "bundleIdentifier": "ai.heightmaxxing.app",
       "buildNumber": "1",
       "infoPlist": {
-        "ITSAppUsesNonExemptEncryption": false,
-        "NSUserTrackingUsageDescription": "This identifier is used to deliver personalized ads on the free plan. Premium removes ads."
+        "ITSAppUsesNonExemptEncryption": false
       }
     },
     "plugins": [
@@ -33,7 +32,8 @@
         "react-native-google-mobile-ads",
         {
           "androidAppId": "ca-app-pub-3940256099942544~3347511713",
-          "iosAppId": "ca-app-pub-3940256099942544~1458002511"
+          "iosAppId": "ca-app-pub-3940256099942544~1458002511",
+          "delayAppMeasurementInit": true
         }
       ]
     ],

@@ -18,10 +18,6 @@ import {
   type SavedPredictionSummary,
 } from "@notch/core";
 
-import {
-  FREE_CHILD_LIMIT,
-  useEntitlements,
-} from "@/components/entitlements";
 import { useI18n } from "@/components/i18n";
 import { RequireAuth } from "@/components/RequireAuth";
 import { useUnits } from "@/components/units";
@@ -48,7 +44,6 @@ function ChildrenList() {
   const router = useRouter();
   const { locale, t } = useI18n();
   const { units } = useUnits();
-  const { isPremium } = useEntitlements();
   const [children, setChildren] = useState<ChildProfile[]>([]);
   // Saved predictions double as each child's height history for the charts.
   const [history, setHistory] = useState<SavedPredictionSummary[]>([]);
@@ -112,22 +107,10 @@ function ChildrenList() {
       <Button
         size="lg"
         fullWidth
-        onPress={() => {
-          if (!isPremium && children.length >= FREE_CHILD_LIMIT) {
-            router.push("/paywall");
-            return;
-          }
-          router.push("/children/new");
-        }}
+        onPress={() => router.push("/children/new")}
       >
         {t.children.addChild}
       </Button>
-
-      {!isPremium && children.length >= FREE_CHILD_LIMIT ? (
-        <Card tone="muted" padding="sm">
-          <Text style={styles.body}>{t.paywall.lockedChildren}</Text>
-        </Card>
-      ) : null}
 
       {loading ? <LoadingBlock rows={3} /> : null}
 

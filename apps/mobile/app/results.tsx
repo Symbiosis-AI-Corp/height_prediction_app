@@ -21,7 +21,6 @@ import {
   type SavedPredictionSummary,
 } from "@notch/core";
 
-import { useEntitlements } from "@/components/entitlements";
 import { HeightForAgeCard } from "@/components/HeightForAgeCard";
 import { useTranslations } from "@/components/i18n";
 import { useUnits } from "@/components/units";
@@ -41,7 +40,6 @@ export default function ResultsScreen() {
   const t = useTranslations();
   const { units } = useUnits();
   const { isSignedIn } = useAuth();
-  const { isPremium } = useEntitlements();
   const fade = useRef(new Animated.Value(0)).current;
 
   /**
@@ -363,18 +361,7 @@ export default function ResultsScreen() {
         </Card>
       ) : null}
 
-      {!isPremium ? (
-        <Card tone="accent" padding="md">
-          <View style={styles.cardStack}>
-            <Text style={styles.subtitle}>{t.paywall.lockedAi}</Text>
-            <Button size="sm" onPress={() => router.push("/paywall")}>
-              {t.paywall.upgrade}
-            </Button>
-          </View>
-        </Card>
-      ) : null}
-
-      {!llmResult && !llmError && isPremium && !inputs.mother_height_cm ? (
+      {!llmResult && !llmError && !inputs.mother_height_cm ? (
         <Card tone="muted" padding="sm">
           <Text style={styles.subtitle}>{t.results.addParentHeightsHint}</Text>
         </Card>

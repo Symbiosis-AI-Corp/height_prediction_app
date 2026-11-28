@@ -9,7 +9,6 @@ import { SafeAreaProvider } from "react-native-safe-area-context";
 
 import { configureApiBaseUrl, configureApiHeaders, tokens } from "@notch/core";
 
-import { EntitlementsProvider } from "@/components/entitlements";
 import { LocaleProvider, useTranslations } from "@/components/i18n";
 import { UnitsProvider } from "@/components/units";
 
@@ -107,14 +106,6 @@ function AppStack() {
         }}
       />
       <Stack.Screen
-        name="paywall"
-        options={{
-          headerShown: true,
-          title: t.paywall.title,
-          presentation: "modal",
-        }}
-      />
-      <Stack.Screen
         name="sign-in"
         options={{ headerShown: true, title: t.header.signIn }}
       />
@@ -145,12 +136,10 @@ export default function RootLayout() {
         <SplashGate>
           <LocaleProvider>
             <UnitsProvider>
-              <EntitlementsProvider>
-                <ApiBridge>
-                  <StatusBar style="dark" />
-                  <AppStack />
-                </ApiBridge>
-              </EntitlementsProvider>
+              <ApiBridge>
+                <StatusBar style="dark" />
+                <AppStack />
+              </ApiBridge>
             </UnitsProvider>
           </LocaleProvider>
         </SplashGate>

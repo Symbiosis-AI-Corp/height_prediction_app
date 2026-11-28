@@ -66,7 +66,7 @@ curl -X POST http://localhost:8000/api/v1/predict/llm \
 - [Auth & profiles setup](docs/auth-setup.md) — Clerk, Postgres, guest vs signed-in
 - [Model retraining plan](docs/model-retraining.md) — why the backend is failing, and what a retrain has to fix
 - [iOS release runbook](docs/ios-release.md) — EAS build profiles, store submission, and review-risk checklist
-- [Mobile store copy](apps/mobile/store/) — privacy, review notes, Play listing (Premium + ads)
+- [Mobile store copy](apps/mobile/store/) — privacy, review notes, Play listing
 
 ## Disclaimer
 

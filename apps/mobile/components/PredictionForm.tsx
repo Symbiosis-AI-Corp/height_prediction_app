@@ -40,7 +40,6 @@ import {
   type UnitSystem,
 } from "@notch/core";
 
-import { useEntitlements } from "@/components/entitlements";
 import { useI18n } from "@/components/i18n";
 import { useUnits } from "@/components/units";
 import {
@@ -222,7 +221,6 @@ export function PredictionForm({ initial, initialChildId }: PredictionFormProps)
   const { locale, t } = useI18n();
   const { units } = useUnits();
   const { isLoaded: authLoaded, isSignedIn } = useAuth();
-  const { isPremium } = useEntitlements();
 
   const [children, setChildren] = useState<ChildProfile[]>([]);
   const [selectedChildId, setSelectedChildId] = useState(initialChildId ?? "");
@@ -447,7 +445,7 @@ export function PredictionForm({ initial, initialChildId }: PredictionFormProps)
       let llmError: string | null = null;
 
       // AI insight is Premium-only; free users still get the core ML prediction.
-      if (isPremium && hasParentHeights(inputs)) {
+      if (hasParentHeights(inputs)) {
         try {
           llmResult = await predictLlm(inputs);
         } catch (err) {
