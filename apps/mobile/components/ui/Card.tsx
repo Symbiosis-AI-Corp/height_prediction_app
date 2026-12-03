@@ -76,17 +76,22 @@ export function Stat({ label, value, unit, tone = "default" }: StatProps) {
 }
 
 const styles = StyleSheet.create({
-  card: { borderRadius: theme.radius.lg, borderWidth: 1 },
+  card: { borderRadius: theme.radius.xl, borderWidth: 1 },
   sectionInner: { gap: theme.space[4] },
-  sectionHeader: { gap: theme.space[1] },
+  sectionHeader: {
+    gap: theme.space[1],
+    paddingBottom: theme.space[3],
+    borderBottomWidth: 1,
+    borderBottomColor: theme.semantic.border,
+  },
   sectionTitle: {
-    fontSize: fontSize.sm,
+    fontSize: fontSize.base,
     fontWeight: "600",
     color: theme.semantic.textPrimary,
   },
   sectionDescription: {
-    fontSize: fontSize.xs,
-    lineHeight: 18,
+    fontSize: fontSize.sm,
+    lineHeight: 21,
     color: theme.semantic.textSecondary,
   },
   badge: {
@@ -108,7 +113,7 @@ const styles = StyleSheet.create({
   statValue: {
     fontSize: fontSize["4xl"],
     fontWeight: "700",
-    color: theme.semantic.textPrimary,
+    color: theme.color.primary[800],
     // Keeps digits from shifting width as values change, matching the web's
     // tabular-nums.
     fontVariant: ["tabular-nums"],
@@ -128,7 +133,7 @@ const tones = StyleSheet.create({
   },
   raised: {
     backgroundColor: theme.semantic.surface,
-    borderColor: theme.semantic.border,
+    borderColor: theme.color.primary[200],
     ...elevation.md,
   },
   accent: {

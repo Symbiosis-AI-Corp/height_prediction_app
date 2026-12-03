@@ -1,4 +1,4 @@
-HEIGHTMAXXING AI
+Heightmaxxing AI
 Sign in
 My baby's adult height
 Estimate how tall a newborn — or a baby not yet born — is likely to be as an adult, from the parents' heights.
@@ -42,7 +42,7 @@ Taller than about 62 in 100 adult men
 Typical: 167.7 cm – 186.0 cm
 Adult height is compared with the CDC reference for 20-year-olds of the same sex.
 WHAT THIS MEANS
-The estimated adult height of 179.0 cm is based on the parents' heights using the Tanner mid-parental method. It represents a range of likely outcomes rather than a fixed prediction, and falls in the broadly average range for adult men; being average, above average, or below average is not a problem.
+The estimate of 179.0 cm is based on the heights of the mother (165 cm) and father (180 cm) using the Tanner mid-parental method. It falls within the broad average range for adult men, and represents a range of likely outcomes rather than a fixed prediction.
 Model: gpt-5.6-luna
 For informational purposes only. Not medical advice.
 ◎

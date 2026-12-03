@@ -23,7 +23,7 @@
         {
           "image": "./assets/splash-icon.png",
           "imageWidth": 160,
-          "backgroundColor": "#0d8266"
+          "backgroundColor": "#271755"
         }
       ],
 
@@ -57,8 +57,8 @@
       "package": "com.heightmaxxing_ai.app",
       "adaptiveIcon": {
         "foregroundImage": "./assets/adaptive-icon.png",
-        "monochromeImage": "./assets/adaptive-icon.png",
-        "backgroundColor": "#0d8266"
+        "monochromeImage": "./assets/monochrome-icon.png",
+        "backgroundColor": "#271755"
       },
       "permissions": [],
       "blockedPermissions": [

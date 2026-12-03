@@ -20,7 +20,7 @@ export function Header() {
 
   return (
     <header className="sticky top-0 z-20 border-b border-border bg-surface/85 backdrop-blur-md">
-      <div className="mx-auto flex h-16 max-w-3xl items-center justify-between gap-4 px-4">
+      <div className="mx-auto flex h-16 max-w-7xl items-center justify-between gap-4 px-4 sm:px-6">
         <Link
           href="/"
           className="flex shrink-0 items-center gap-2.5 transition-opacity hover:opacity-80"
@@ -28,8 +28,8 @@ export function Header() {
           <Image
             src="/logo.png"
             alt={t.common.appName}
-            width={32}
-            height={32}
+            width={36}
+            height={36}
             className="rounded-md"
             priority
           />

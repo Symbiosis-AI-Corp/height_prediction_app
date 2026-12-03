@@ -1,5 +1,5 @@
 /**
- * Generates src/app/tokens.css from src/lib/design/tokens.ts.
+ * Generates src/app/tokens.css from packages/core/src/design/tokens.ts.
  *
  * The TypeScript file is the single source of truth so that React Native and
  * the web cannot drift apart. Rather than restating every value as CSS by hand,
@@ -18,7 +18,7 @@ import path from "node:path";
 
 const here = path.dirname(fileURLToPath(import.meta.url));
 const { tokens } = await import(
-  path.join(here, "../../../packages/core/src/design/tokens.ts")
+  new URL("../../../packages/core/src/design/tokens.ts", import.meta.url)
 );
 
 const lines = [];

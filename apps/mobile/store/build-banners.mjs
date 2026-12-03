@@ -1,14 +1,20 @@
 // App Store product page header / search result banners.
 // usage: node banners.mjs <screenshotsDir> <iconPath> <outDir>
-import { writeFileSync, mkdirSync } from "node:fs";
+import { writeFileSync, mkdirSync, mkdtempSync } from "node:fs";
+import { color } from "../../../packages/core/src/design/tokens.ts";
+import { tmpdir } from "node:os";
 import { spawnSync } from "node:child_process";
+import { pathToFileURL } from "node:url";
 import { join, resolve } from "node:path";
 
 const [SHOTS, ICON, OUT] = process.argv.slice(2).map((p) => resolve(p));
 const WORK = resolve(OUT, "..", "html");
 mkdirSync(OUT, { recursive: true });
 mkdirSync(WORK, { recursive: true });
-const CHROME = "/Applications/Google Chrome.app/Contents/MacOS/Google Chrome";
+const profile = mkdtempSync(join(tmpdir(), "store-render-"));
+const CHROME = process.env.CHROME_PATH ?? (process.platform === "win32"
+  ? join(process.env.ProgramFiles ?? "C:/Program Files", "Google/Chrome/Application/chrome.exe")
+  : "/Applications/Google Chrome.app/Contents/MacOS/Google Chrome");
 
 // [file, css width, css height, device scale, platform]
 const SIZES = [
@@ -33,7 +39,7 @@ for (const [name, W, H, SCALE, platform = "ios"] of SIZES) {
   writeFileSync(join(WORK, name + ".html"), `<!doctype html><meta charset="utf-8"><style>
 *{margin:0;box-sizing:border-box}html,body{width:${W}px;height:${H}px;overflow:hidden}
 body{font-family:-apple-system,"SF Pro Display",system-ui,sans-serif;-webkit-font-smoothing:antialiased;color:#fff;
-background:radial-gradient(120% 90% at 35% 0%, #0d8266 0%, #0b6853 45%, #0b4438 100%)}
+background:radial-gradient(120% 90% at 35% 0%, ${color.primary[600]} 0%, ${color.primary[800]} 45%, ${color.primary[900]} 100%)}
 h1,p{text-wrap:balance}
 .left{position:absolute;left:${padL}px;top:0;bottom:0;width:${textW}px;display:flex;flex-direction:column;justify-content:center}
 .brand{display:flex;align-items:center;gap:${Math.round(H * 0.03)}px}
@@ -41,7 +47,7 @@ h1,p{text-wrap:balance}
 .brand span{white-space:nowrap;font-size:${Math.round(H * 0.048)}px;font-weight:700}
 h1{margin-top:${Math.round(H * 0.06)}px;font-size:${h1}px;line-height:1.04;font-weight:800;letter-spacing:-.025em}
 p{margin-top:${Math.round(H * 0.035)}px;font-size:${Math.round(h1 * 0.38)}px;line-height:1.35;color:rgba(255,255,255,.82)}
-.phone{position:absolute;width:${pw}px;background:#0e1413;border-radius:${(android ? 56 : 80) * r}px;padding:${14 * r}px;box-shadow:0 ${50 * r}px ${100 * r}px rgba(0,0,0,.45),0 0 0 ${2 * r}px rgba(255,255,255,.08) inset}
+.phone{position:absolute;width:${pw}px;background:${color.neutral[900]};border-radius:${(android ? 56 : 80) * r}px;padding:${14 * r}px;box-shadow:0 ${50 * r}px ${100 * r}px rgba(0,0,0,.45),0 0 0 ${2 * r}px rgba(255,255,255,.08) inset}
 .phone img{display:block;width:100%;border-radius:${(android ? 43 : 67) * r}px}
 .phone::after{content:"";position:absolute;top:${30 * r}px;left:50%;transform:translateX(-50%);${android
     ? `width:${30 * r}px;height:${30 * r}px;border-radius:50%`
@@ -49,14 +55,16 @@ p{margin-top:${Math.round(H * 0.035)}px;font-size:${Math.round(h1 * 0.38)}px;lin
 .p1{left:${p1}px;top:${Math.round(H * 0.13)}px;transform:rotate(-6deg)}
 .p2{left:${p2}px;top:${Math.round(H * 0.27)}px;transform:rotate(5deg)}
 </style>
-<div class="left"><div class="brand"><img src="file://${ICON}"><span>Heightmaxxing AI</span></div>
+<div class="left"><div class="brand"><img src="${pathToFileURL(ICON).href}"><span>Heightmaxxing AI</span></div>
 <h1>Predict your child's adult height</h1>
 <p>Machine learning, growth curves and percentiles, from a single measurement.</p></div>
-<div class="phone p1"><img src="file://${join(shots, "02-results.png")}"></div>
-<div class="phone p2"><img src="file://${join(shots, "03-results-more.png")}"></div>`);
+<div class="phone p1"><img src="${pathToFileURL(join(shots, "02-results.png")).href}"></div>
+<div class="phone p2"><img src="${pathToFileURL(join(shots, "03-results-more.png")).href}"></div>`);
 
-  const res = spawnSync(CHROME, ["--headless=new", "--hide-scrollbars", "--allow-file-access-from-files",
+  const res = spawnSync(CHROME, ["--headless=new", "--user-data-dir=" + profile, ...(process.env.CHROME_NO_SANDBOX === "1" ? ["--no-sandbox"] : []), "--hide-scrollbars", "--allow-file-access-from-files",
     `--force-device-scale-factor=${SCALE}`, `--window-size=${W},${H}`,
-    `--screenshot=${join(OUT, name + ".png")}`, `file://${join(WORK, name + ".html")}`], { encoding: "utf8" });
-  console.log(name, res.status === 0 ? "ok" : res.stderr.slice(-300));
+    `--screenshot=${join(OUT, name + ".png")}`, `${pathToFileURL(join(WORK, name + ".html")).href}`], { encoding: "utf8" });
+  if (res.error) throw res.error;
+  if (res.status !== 0) throw new Error(res.stderr);
+  console.log("wrote", name + ".png");
 }

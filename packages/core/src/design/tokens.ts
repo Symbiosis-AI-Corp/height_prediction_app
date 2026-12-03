@@ -12,50 +12,50 @@
  * and Tailwind's `@theme` are derived from it rather than restating it. Edit
  * here, run `npm run tokens`, and both platforms move together.
  *
- * The palette is built around growth: a teal-green primary for the product's
- * own actions, and a distinct plum for LLM output so the two prediction sources
+ * The palette is built around growth: a violet primary for the product's
+ * own actions, and a distinct raspberry for LLM output so the two prediction sources
  * are never confused for one another.
  */
 
 export const color = {
-  // Neutrals carry a faint green cast so they sit with the primary rather than
-  // fighting it. A pure grey next to a teal accent reads as unconsidered.
+  // Tinted neutrals connect the canvas and controls.
   neutral: {
     0: "#ffffff",
-    50: "#f7f9f8",
-    100: "#eef1f0",
-    200: "#dfe5e3",
-    300: "#c6cfcc",
-    400: "#9aa8a4",
-    500: "#71807c",
-    600: "#56635f",
-    700: "#414c49",
-    800: "#2b3432",
-    900: "#18201e",
+    50: "#f6f5fb",
+    100: "#eeedf6",
+    200: "#dfddea",
+    300: "#c8c4d9",
+    400: "#918ba8",
+    500: "#625d78",
+    600: "#514c67",
+    700: "#403951",
+    800: "#2d2741",
+    900: "#1d1732",
   },
   // Primary: growth, health, forward motion.
   primary: {
-    50: "#eefbf6",
-    100: "#d5f5e8",
-    200: "#aeead4",
-    300: "#77d7b8",
-    400: "#3fbc98",
-    500: "#1a9f7d",
-    600: "#0d8266",
-    700: "#0b6853",
-    800: "#0c5343",
-    900: "#0b4438",
+    50: "#f2efff",
+    100: "#e6dfff",
+    200: "#d2c4ff",
+    300: "#b6a0ff",
+    400: "#9679f4",
+    500: "#7853da",
+    600: "#6340cb",
+    700: "#5330b4",
+    800: "#3e2489",
+    900: "#271755",
   },
   // Reserved for LLM-derived output, so it is visually separable from the ML
   // model's numbers at a glance.
   accent: {
-    50: "#f8f2fb",
-    100: "#f0e3f7",
-    200: "#e2c9ef",
-    500: "#8b4bb0",
-    600: "#74399a",
-    700: "#5d2d7c",
+    50: "#fff3f7",
+    100: "#fce2ec",
+    200: "#f4c3d7",
+    500: "#b34171",
+    600: "#99315e",
+    700: "#7d244b",
   },
+  highlight: { 300: "#e2fb87" },
   success: { 50: "#eaf7ee", 600: "#17803d", 700: "#146430" },
   warning: { 50: "#fdf4e3", 600: "#b45309", 700: "#92400e" },
   danger: { 50: "#fdeeee", 600: "#c02626", 700: "#9d1f1f" },

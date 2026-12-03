@@ -1,27 +1,35 @@
 // Store screenshots: renders the mobile app (react-native-web export) in
 // headless Chrome, with a status bar drawn on top so each frame reads as a phone.
-//   ios:     iPhone 6.9" (440x956pt @3x = 1320x2868px)
+//   ios:     iPhone 6.3-inch (402x874pt @3x = 1206x2622px)
 //   android: 9:16 at 1080x1920px. Google Play rejects a long side more than
 //            twice the short one, so the iPhone frames can't be reused there.
 //   tablet7:  Play 7" tablet, 9:16 at 603x1072dp @2 = 1206x2144px
 //   tablet10: Play 10" tablet, 9:16 at 810x1440dp @2 = 1620x2880px
-// usage: node shoot.mjs <mobileRoot> <outDir> [skipExport] [ios|android|tablet7|tablet10]
+// usage: node shoot.mjs <mobileRoot> <outDir> [export|skip] [ios|android|tablet7|tablet10]
+// Set SCREENSHOT_API_FIXTURE to capture-samples.json for offline guest captures.
 import { spawn, spawnSync } from "node:child_process";
 import { createServer as createHttpsServer } from "node:https";
 import { existsSync } from "node:fs";
 import { mkdtemp, readFile, mkdir, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
-import { dirname, extname, join, normalize } from "node:path";
+import { dirname, extname, join, normalize, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
+import { semantic } from "../../../packages/core/src/design/tokens.ts";
 
-const [MOBILE, OUT, SKIP, PLATFORM = "ios"] = process.argv.slice(2);
+const [MOBILE, OUT, exportMode = "export", PLATFORM = "ios"] = process.argv.slice(2);
+if (!["", "export", "skip"].includes(exportMode)) {
+  throw new Error("Expected export or skip before the platform name");
+}
 const ANDROID = PLATFORM !== "ios"; // phones and tablets share the Android status bar
 const API = "https://www.heightmaxxing-ai.app";
-const PORT = 5050, CDP = 9233;
+const fixturePath = process.env.SCREENSHOT_API_FIXTURE;
+const fixtures = fixturePath ? JSON.parse(await readFile(fixturePath, "utf8")) : null;
+const PORT = Number(process.env.SCREENSHOT_PORT ?? 5050);
+const CDP = Number(process.env.SCREENSHOT_CDP_PORT ?? 9233);
 const STORE_ROOT = dirname(fileURLToPath(import.meta.url));
 const DIST = join(STORE_ROOT, "dist");
 const VIEWPORT = {
-  ios: { width: 440, height: 956, deviceScaleFactor: 3, mobile: true },
+  ios: { width: 402, height: 874, deviceScaleFactor: 3, mobile: true },
   android: { width: 405, height: 720, deviceScaleFactor: 8 / 3, mobile: true },
   tablet7: { width: 603, height: 1072, deviceScaleFactor: 2, mobile: true },
   tablet10: { width: 810, height: 1440, deviceScaleFactor: 2, mobile: true },
@@ -36,9 +44,10 @@ const SB_HTML = ANDROID
   : `<span>9:41</span><span style="display:flex;gap:7px;align-items:center"><svg width="19" height="12" viewBox="0 0 19 12"><rect x="0" y="8" width="3" height="4" rx="1"/><rect x="5" y="5.5" width="3" height="6.5" rx="1"/><rect x="10" y="3" width="3" height="9" rx="1"/><rect x="15" y="0" width="3" height="12" rx="1"/></svg><svg width="17" height="12" viewBox="0 0 17 12"><path d="M8.5 2.2c2.4 0 4.6.9 6.2 2.5l1.2-1.2C13.9 1.5 11.3.4 8.5.4S3.1 1.5 1.1 3.5l1.2 1.2C3.9 3.1 6.1 2.2 8.5 2.2zm0 3.5c1.4 0 2.7.5 3.7 1.5l1.2-1.2C12.1 4.7 10.4 4 8.5 4S4.9 4.7 3.6 6l1.2 1.2c1-1 2.3-1.5 3.7-1.5zm0 3.5c.5 0 1 .2 1.3.5L8.5 11 7.2 9.7c.3-.3.8-.5 1.3-.5z"/></svg><svg width="27" height="13" viewBox="0 0 27 13"><rect x=".5" y=".5" width="23" height="12" rx="3.5" fill="none" stroke="#000" opacity=".4"/><rect x="2" y="2" width="20" height="9" rx="2"/><rect x="24.5" y="4.5" width="1.5" height="4" rx=".7" opacity=".4"/></svg></span>`;
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 
-if (!SKIP) {
-  const r = spawnSync("npx", ["expo", "export", "--platform", "web", "--output-dir", DIST, "--clear"],
+if (exportMode !== "skip") {
+  const r = spawnSync(process.execPath, [resolve(MOBILE, "../../node_modules/expo/bin/cli"), "export", "--platform", "web", "--output-dir", DIST, "--clear"],
     { cwd: MOBILE, encoding: "utf8", env: { ...process.env, EXPO_PUBLIC_API_BASE_URL: "" } });
+  if (r.error) throw r.error;
   if (r.status !== 0) throw new Error(r.stdout + r.stderr);
 }
 
@@ -53,12 +62,22 @@ const server = createHttpsServer(
   async (req, res) => {
   if (req.url.startsWith("/api/guest/")) return res.writeHead(204).end(); // keep prod stats clean
   if (req.url.startsWith("/api/")) {
+    if (fixtures) {
+      const payload = fixtures[req.url.split("?")[0]];
+      if (!payload) return res.writeHead(404).end();
+      return res.writeHead(200, { "content-type": "application/json" }).end(JSON.stringify(payload));
+    }
     const chunks = []; for await (const c of req) chunks.push(c);
-    const up = await fetch(API + req.url, { method: req.method,
-      headers: { "content-type": req.headers["content-type"] ?? "application/json" },
-      body: ["GET", "HEAD"].includes(req.method) ? undefined : Buffer.concat(chunks) });
-    res.writeHead(up.status, { "content-type": up.headers.get("content-type") ?? "application/json" });
-    return res.end(Buffer.from(await up.arrayBuffer()));
+    try {
+      const up = await fetch(API + req.url, { method: req.method,
+        headers: { "content-type": req.headers["content-type"] ?? "application/json" },
+        body: ["GET", "HEAD"].includes(req.method) ? undefined : Buffer.concat(chunks) });
+      res.writeHead(up.status, { "content-type": up.headers.get("content-type") ?? "application/json" });
+      return res.end(Buffer.from(await up.arrayBuffer()));
+    } catch (error) {
+      console.error("Screenshot API request failed", error);
+      return res.writeHead(502).end();
+    }
   }
   const rel = normalize(decodeURIComponent(req.url.split("?")[0])).replace(/^\/+/, "");
   for (const c of [rel, join(rel, "index.html"), rel + ".html", "index.html"]) {
@@ -84,7 +103,9 @@ if (!chromeBin) throw new Error("Chrome not found; set CHROME_PATH");
 const chrome = spawn(chromeBin,
   [
     "--headless=new",
+    ...(process.env.CHROME_NO_SANDBOX === "1" ? ["--no-sandbox"] : []),
     "--hide-scrollbars",
+    "--disable-gpu",
     `--remote-debugging-port=${CDP}`,
     `--user-data-dir=${profile}`,
     "--ignore-certificate-errors",
@@ -92,10 +113,16 @@ const chrome = spawn(chromeBin,
     "--host-resolver-rules=MAP shots.heightmaxxing-ai.app 127.0.0.1",
     "about:blank",
   ],
-  { stdio: "ignore" });
+  { stdio: ["ignore", "ignore", "inherit"] });
 let list;
 for (let i = 0; i < 40; i++) { try { list = await (await fetch(`http://127.0.0.1:${CDP}/json/list`)).json(); if (list.find((t) => t.type === "page")) break; } catch {} await sleep(500); }
-const ws = new WebSocket(list.find((t) => t.type === "page").webSocketDebuggerUrl);
+const page = list?.find((target) => target.type === "page");
+if (!page) {
+  chrome.kill();
+  server.close();
+  throw new Error("Chrome did not open a debugging page");
+}
+const ws = new WebSocket(page.webSocketDebuggerUrl);
 await new Promise((r) => (ws.onopen = r));
 let id = 0; const pending = new Map();
 ws.onmessage = (m) => { const x = JSON.parse(m.data); if (x.id && pending.has(x.id)) { const p = pending.get(x.id); pending.delete(x.id); x.error ? p.rej(new Error(JSON.stringify(x.error))) : p.res(x.result); } };
@@ -186,10 +213,7 @@ const statusBar = () => ev(`(() => {
   sb.style.cssText='position:fixed;top:0;left:0;right:0;height:${SB}px;z-index:99999;display:flex;align-items:center;justify-content:space-between;${SB_STYLE};color:#000;background:var(--sb,#fff)';
   sb.innerHTML=${JSON.stringify(SB_HTML)};
   document.body.appendChild(sb);
-  // match the bar to whatever sits at the top of the app
-  const top=document.elementFromPoint(${VIEWPORT.width / 2},${SB + 8}); let n=top,bg='';
-  while(n&&n!==document.documentElement){const c=getComputedStyle(n).backgroundColor; if(c&&c!=='rgba(0, 0, 0, 0)'){bg=c;break} n=n.parentElement}
-  sb.style.background=bg||'#fff'; document.body.style.background=bg||'#fff';
+  sb.style.background='${semantic.canvas}'; document.body.style.background='${semantic.canvas}';
 })()`);
 const shot = async (name) => {
   await statusBar(); await sleep(800);
@@ -242,9 +266,9 @@ try {
   // 2-3. results — try the real button, then seed sessionStorage + navigate
   // (RN-web onPress is unreliable under headless CDP).
   await scrollTo("Get prediction", 200);
-  await click("Get prediction").catch((e) => console.log("click warn", e.message));
+  if (!fixtures) await click("Get prediction").catch((e) => console.log("click warn", e.message));
   let onResults = false;
-  for (let i = 0; i < 8; i++) {
+  for (let i = 0; !fixtures && i < 8; i++) {
     const state = await ev(`({ href: location.href, text: document.body.innerText.slice(0, 800) })`);
     if (/\/results/i.test(state.href) || /predicted height|Likely range|Growth curve/i.test(state.text)) {
       onResults = true;
@@ -278,10 +302,12 @@ try {
     await waitText("predicted height", 60000);
   }
   await sleep(2500);
-  await writeFile(join(OUT, "results.txt"), await ev("document.body.innerText"));
+  if (PLATFORM === "ios" || PLATFORM === "android") {
+    await writeFile(join(OUT, "results.txt"), await ev("document.body.innerText"));
+  }
   await scrollTop();
   await shot("02-results");
-  console.log("scroll03", await scrollTo("height over time", 110));
+  console.log("scroll03", await scrollTo("height over time", 145));
   await shot("03-results-more");
 
   // 4. baby / unborn (Birth tab)
@@ -293,7 +319,9 @@ try {
   await waitRe(/what this means/i, 30000);
   await waitRe(/^(?![\s\S]*Writing an explanation)/, 90000);
   await sleep(1500);
-  await writeFile(join(OUT, "birth.txt"), await ev("document.body.innerText"));
+  if (PLATFORM === "ios" || PLATFORM === "android") {
+    await writeFile(join(OUT, "birth.txt"), await ev("document.body.innerText"));
+  }
   console.log("scrollBaby", await scrollTo("mid-parental", ANDROID ? 120 : 100));
   await shot("04-baby");
 } finally {

@@ -207,7 +207,6 @@ export default function BirthScreen() {
       <ScreenHeader
         title={t.birth.title}
         subtitle={t.birth.subtitle}
-        stickyBrand
       />
 
       <Section title={t.birth.babyLegend} description={t.birth.sexHint}>

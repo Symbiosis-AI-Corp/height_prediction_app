@@ -48,7 +48,7 @@ Heightmaxxing AI provides estimates for informational purposes only. It is not m
 
 The iPhone screenshots in ../screenshots can't be reused here: Play rejects
 images whose long side is more than twice the short side (1320×2868 is 2.17).
-Regenerate with `node shoot.mjs <apps/mobile> <store/android/screenshots> "" android`
+Regenerate with `node shoot.mjs <apps/mobile> <store/android/screenshots> export android`
 (absolute paths; the web export lands in ../dist relative to the output dir)
 and `node build-banners.mjs screenshots ../assets/icon.png marketing`, then move
 marketing/play-feature-graphic.png here.

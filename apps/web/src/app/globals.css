@@ -27,6 +27,22 @@ input[type="number"] {
   font-variant-numeric: tabular-nums;
 }
 
+.prediction-intro {
+  background-image:
+    radial-gradient(ellipse at bottom right, var(--color-primary-800), transparent 75%),
+    linear-gradient(155deg, var(--color-neutral-900), var(--color-primary-900));
+}
+
+.prediction-ruler {
+  height: 18px;
+  margin-top: 1.5rem;
+  border-top: 1px solid color-mix(in srgb, var(--color-primary-300) 45%, transparent);
+  background:
+    linear-gradient(var(--color-highlight-300), var(--color-highlight-300)) 72% 0 / 3px 100% no-repeat,
+    repeating-linear-gradient(90deg, var(--color-primary-300) 0 1px, transparent 1px 40px) 0 0 / 100% 14px no-repeat,
+    repeating-linear-gradient(90deg, var(--color-primary-400) 0 1px, transparent 1px 8px) 0 0 / 100% 6px no-repeat;
+}
+
 /* A single visible focus treatment for every control, so the primitives do not
    each reinvent one. */
 :where(a, button, input, select, textarea, [tabindex]):focus-visible {

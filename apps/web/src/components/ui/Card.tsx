@@ -9,7 +9,7 @@ type CardProps = {
 
 const TONES: Record<NonNullable<CardProps["tone"]>, string> = {
   default: "bg-surface border border-border",
-  raised: "bg-surface border border-border shadow-md",
+  raised: "border border-primary-200 bg-linear-to-b from-primary-50 to-surface to-36% shadow-md",
   accent: "bg-accent-50 border border-accent-200",
   muted: "bg-surface-sunk border border-border",
 };
@@ -26,7 +26,7 @@ export function Card({
   padding = "md",
 }: CardProps) {
   return (
-    <div className={`rounded-lg ${TONES[tone]} ${PADDING[padding]}`}>
+    <div className={`rounded-xl ${TONES[tone]} ${PADDING[padding]}`}>
       {children}
     </div>
   );
@@ -47,12 +47,12 @@ export function Section({ title, description, children }: SectionProps) {
   return (
     <Card>
       <div className="flex flex-col gap-4">
-        <div className="flex flex-col gap-1">
-          <h2 className="text-sm font-semibold tracking-tight text-text-primary">
+        <div className="flex flex-col gap-1 border-b border-border pb-3">
+          <h2 className="text-base font-semibold tracking-tight text-text-primary">
             {title}
           </h2>
           {description && (
-            <p className="text-xs leading-relaxed text-text-secondary">
+            <p className="text-sm leading-relaxed text-text-secondary">
               {description}
             </p>
           )}
@@ -107,7 +107,7 @@ export function Stat({ label, value, unit, tone = "default" }: StatProps) {
       <span className="flex items-baseline gap-1.5">
         <span
           className={`text-4xl font-bold tracking-tight tabular-nums ${
-            tone === "accent" ? "text-accent-700" : "text-text-primary"
+            tone === "accent" ? "text-accent-700" : "text-primary-800"
           }`}
         >
           {value}

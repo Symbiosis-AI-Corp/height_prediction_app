@@ -108,12 +108,8 @@ export function GrowthChart({
       >
         {scales && last ? (
           <Svg width={width} height={HEIGHT}>
-            {/* The reference corridor is the backdrop everything else reads
-                against, so it goes down first — even under the gridlines.
-                Neutral, not a green: the palette's primary is already
-                teal-green, and two translucent greens are indistinguishable.
-                Grey reads as what it is — population context, not this
-                child. */}
+            {/* Draw the neutral population reference behind the grid and the
+                child's violet projection so the two ranges stay distinct. */}
             {referenceBand ? (
               <Path
                 d={bandPath(referenceBand.upper, referenceBand.lower, scales)}

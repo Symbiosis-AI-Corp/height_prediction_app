@@ -119,7 +119,7 @@ const styles = StyleSheet.create({
     borderTopWidth: StyleSheet.hairlineWidth,
     borderTopColor: theme.semantic.border,
     backgroundColor: theme.semantic.surface,
-    paddingTop: theme.space[1],
+    paddingTop: theme.space[2],
   },
   tab: {
     flex: 1,
@@ -133,9 +133,9 @@ const styles = StyleSheet.create({
     fontWeight: "600",
   },
   icon: {
-    width: 28,
+    width: 44,
     height: 28,
-    borderRadius: 8,
+    borderRadius: theme.radius.full,
     alignItems: "center",
     justifyContent: "center",
   },

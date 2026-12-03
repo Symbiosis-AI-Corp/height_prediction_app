@@ -1,6 +1,7 @@
 "use client";
 
 import { useState } from "react";
+import { PredictionIntro } from "@/components/PredictionIntro";
 
 import {
   BIRTH_LIMITS,
@@ -189,17 +190,10 @@ export function BirthPredictionClient() {
   ];
 
   return (
-    <div className="w-full max-w-xl">
-      <header className="mb-8 flex flex-col gap-3">
-        <h1 className="text-3xl font-bold tracking-tight text-text-primary">
-          {t.birth.title}
-        </h1>
-        <p className="max-w-prose text-sm leading-relaxed text-text-secondary">
-          {t.birth.subtitle}
-        </p>
-      </header>
+    <div className="grid w-full max-w-xl items-start gap-6 lg:max-w-6xl lg:grid-cols-[minmax(0,2fr)_minmax(0,3fr)] lg:gap-8">
+      <PredictionIntro title={t.birth.title} subtitle={t.birth.subtitle} />
 
-      <div className="flex flex-col gap-4">
+      <div className="flex min-w-0 flex-col gap-4">
         <Section title={t.birth.babyLegend} description={t.birth.sexHint}>
           <div className="flex flex-col gap-1.5">
             <span className="text-sm font-medium text-text-primary">

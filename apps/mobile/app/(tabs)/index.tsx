@@ -53,7 +53,6 @@ export default function PredictScreen() {
         title={t.form.title}
         subtitle={t.form.subtitle}
         showGuestBadge
-        stickyBrand
       />
 
       {!isSignedIn ? (
@@ -82,8 +81,8 @@ const styles = StyleSheet.create({
     gap: theme.space[4],
   },
   guestText: {
-    fontSize: fontSize.xs,
-    lineHeight: 18,
+    fontSize: fontSize.sm,
+    lineHeight: 21,
     color: theme.semantic.textSecondary,
   },
   guestLink: { fontWeight: "600", color: theme.color.primary[700] },

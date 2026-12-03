@@ -42,8 +42,6 @@ Measured
 ML prediction
 80% likely range
 Typical range for age
-AI insight is a Premium feature.
-Upgrade to Premium
 INPUTS USED
 Sex
 Male

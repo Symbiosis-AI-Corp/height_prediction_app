@@ -4,6 +4,7 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
 import { SignedIn, SignedOut } from "@clerk/nextjs";
+import { PredictionIntro } from "@/components/PredictionIntro";
 import {
   calculateBmi,
   hasParentHeights,
@@ -499,34 +500,31 @@ export function PredictionForm() {
   const minTargetAge = Math.ceil(currentAge + 0.1);
 
   return (
-    <div className="w-full max-w-xl">
-      <header className="mb-8 flex flex-col gap-3">
-        <div className="flex flex-wrap items-center gap-3">
-          <h1 className="text-3xl font-bold tracking-tight text-text-primary">
-            {t.form.title}
-          </h1>
+    <div className="grid w-full max-w-xl items-start gap-6 lg:max-w-6xl lg:grid-cols-[minmax(0,2fr)_minmax(0,3fr)] lg:gap-8">
+      <PredictionIntro
+        title={t.form.title}
+        subtitle={t.form.subtitle}
+        badge={
           <SignedOut>
             <Badge tone="warning">{t.header.guestMode}</Badge>
           </SignedOut>
-        </div>
-        <p className="max-w-prose text-sm leading-relaxed text-text-secondary">
-          {t.form.subtitle}
-        </p>
+        }
+      >
         <SignedOut>
-          <p className="text-xs text-text-secondary">
+          <p className="w-full border-t border-primary-300/30 pt-4 text-sm leading-relaxed text-primary-100">
             {t.form.guestNoticeLead}{" "}
             <Link
               href="/sign-up"
-              className="font-medium text-primary-700 underline underline-offset-2"
+              className="font-semibold text-neutral-0 underline underline-offset-2"
             >
               {t.form.guestNoticeSignUp}
             </Link>{" "}
             {t.form.guestNoticeTail}
           </p>
         </SignedOut>
-      </header>
+      </PredictionIntro>
 
-      <form onSubmit={handleSubmit} className="flex flex-col gap-4">
+      <form onSubmit={handleSubmit} className="flex min-w-0 flex-col gap-4">
         <SignedIn>
           <Section
             title={t.form.childProfileLegend}

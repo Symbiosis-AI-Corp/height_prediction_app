@@ -1,0 +1,28 @@
+{
+  "/api/v1/predict": {
+    "pred_height_cm": 179.9,
+    "pred_weight_kg": 72,
+    "pred_bmi": 22.3,
+    "target_age_years": 18,
+    "model_version": "gbm-v1",
+    "intervals": {
+      "height": {
+        "low": 172.4,
+        "high": 187.3,
+        "confidence": 0.8
+      },
+      "weight": {
+        "low": 62.1,
+        "high": 85.8,
+        "confidence": 0.8
+      }
+    }
+  },
+  "/api/v1/predict/birth": {
+    "reasoning": "The estimate of 179.0 cm is based on the heights of the mother (165 cm) and father (180 cm) using the Tanner mid-parental method. It falls within the broad average range for adult men, and represents a range of likely outcomes rather than a fixed prediction.",
+    "adult_band": "average",
+    "model": "gpt-5.6-luna",
+    "model_version": "gpt-5.6-luna",
+    "reasoning_locale": "en"
+  }
+}
