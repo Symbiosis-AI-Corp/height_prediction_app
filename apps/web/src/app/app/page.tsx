@@ -1,6 +1,8 @@
 import type { Metadata } from "next";
 
 import { AppPromoPageClient } from "@/components/AppPromoPageClient";
+import { DisplayAd } from "@/components/DisplayAd";
+import { adsensePublisher, adsenseSlot } from "@/lib/adsense";
 
 /** App Store Connect app ID for ai.heightmaxxing.app. */
 const APP_STORE_ID = "6832359535";
@@ -24,5 +26,12 @@ export const metadata: Metadata = {
 };
 
 export default function AppPromoPage() {
-  return <AppPromoPageClient appStoreUrl={`https://apps.apple.com/app/id${APP_STORE_ID}`} />;
+  return (
+    <>
+      <AppPromoPageClient appStoreUrl={`https://apps.apple.com/app/id${APP_STORE_ID}`} />
+      {adsensePublisher && adsenseSlot && (
+        <DisplayAd publisher={adsensePublisher} slot={adsenseSlot} />
+      )}
+    </>
+  );
 }
