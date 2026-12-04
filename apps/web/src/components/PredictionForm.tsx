@@ -2,7 +2,7 @@
 
 import { useEffect, useMemo, useRef, useState } from "react";
 import Link from "next/link";
-import { useRouter, useSearchParams } from "next/navigation";
+import { useSearchParams } from "next/navigation";
 import { SignedIn, SignedOut } from "@clerk/nextjs";
 import { PredictionIntro } from "@/components/PredictionIntro";
 import {
@@ -146,7 +146,6 @@ function applyResolvedParents(
 }
 
 export function PredictionForm() {
-  const router = useRouter();
   const searchParams = useSearchParams();
   const { locale, t } = useI18n();
   const localeEthnicities = getLocalePredictionEthnicities(locale);
@@ -478,7 +477,7 @@ export function PredictionForm() {
         // Save failed — results still work from session storage.
       }
 
-      router.push(`/results?${inputsToSearchParams(inputs)}`);
+      window.location.assign(`/results?${inputsToSearchParams(inputs)}`);
     } catch (err) {
       setError(
         displayPredictionError(err, {

@@ -87,7 +87,13 @@ function Phone({ src, alt, preload = false }: { src: string; alt: string; preloa
   );
 }
 
-export function AppPromoPageClient({ appStoreUrl }: { appStoreUrl: string }) {
+export function AppPromoPageClient({
+  appStoreUrl,
+  children,
+}: {
+  appStoreUrl: string;
+  children?: React.ReactNode;
+}) {
   const { locale } = useI18n();
   const c = COPY[locale] ?? COPY.en;
 
@@ -132,6 +138,8 @@ export function AppPromoPageClient({ appStoreUrl }: { appStoreUrl: string }) {
           ))}
         </div>
       </section>
+
+      {children}
 
       {/* Features */}
       <section className="border-y border-border bg-surface">

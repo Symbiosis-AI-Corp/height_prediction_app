@@ -27,11 +27,10 @@ export const metadata: Metadata = {
 
 export default function AppPromoPage() {
   return (
-    <>
-      <AppPromoPageClient appStoreUrl={`https://apps.apple.com/app/id${APP_STORE_ID}`} />
+    <AppPromoPageClient appStoreUrl={`https://apps.apple.com/app/id${APP_STORE_ID}`}>
       {adsensePublisher && adsenseSlot && (
         <DisplayAd publisher={adsensePublisher} slot={adsenseSlot} />
       )}
-    </>
+    </AppPromoPageClient>
   );
 }
