@@ -47,6 +47,29 @@ become permanent only once a build is uploaded to App Store Connect.
    and provisioning profiles are generated and stored by EAS on first build;
    just answer yes when prompted.
 
+## Automated releases
+
+GitHub Actions runs the workspace type checks on pull requests to `main`.
+Pushes to `main` that change the mobile app, shared core, or root dependencies
+also run the **CI and Expo release** workflow. You can run it manually from the
+Actions tab by selecting `main`.
+
+- Add the `EXPO_TOKEN` repository secret in GitHub under **Settings → Secrets
+  and variables → Actions**. Use an Expo access token with access to the linked
+  EAS project. Configure Android and iOS signing credentials in EAS before the
+  first non-interactive build. Set both `EXPO_PUBLIC_` variables above in the
+  EAS production environment with plain text or sensitive visibility so EAS
+  Update can read them during bundling.
+- The workflow waits for the Android AAB and iOS IPA in the Expo dashboard, then
+  publishes an EAS Update to the `production` channel. App Store and Play Store
+  submissions are separate steps.
+- New builds use runtime fingerprints to match updates to native code. Existing
+  binaries built with the previous `appVersion` policy need a new install before
+  they can receive these updates.
+- Vercel deploys the web app directly from `main` through its Git integration.
+  Verify the project connection and production branch in the
+  [Vercel deployment checklist](vercel-deployment.md).
+
 ## Building
 
 ```bash

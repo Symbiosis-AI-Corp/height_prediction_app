@@ -6,11 +6,15 @@ import { useRouter } from "next/navigation";
 import {
   fetchPredictionHistory,
   formatHeight,
+  groupGrowthHistory,
+  heightUnitLabel,
+  savedGrowthChartData,
   type SavedPredictionSummary,
 } from "@notch/core";
 import { useI18n } from "@/lib/i18n/context";
 import { useUnits } from "@/lib/units/context";
 import { displayError } from "@notch/core";
+import { Card, Field, GrowthChart, Select } from "@/components/ui";
 
 export function HistoryPageClient() {
   const router = useRouter();
@@ -19,6 +23,8 @@ export function HistoryPageClient() {
   const [predictions, setPredictions] = useState<SavedPredictionSummary[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
+  const [chartGroup, setChartGroup] = useState("");
+  const [chartPrediction, setChartPrediction] = useState("");
 
   useEffect(() => {
     fetchPredictionHistory()
@@ -43,6 +49,15 @@ export function HistoryPageClient() {
     return <p className="text-sm text-danger-700">{error}</p>;
   }
 
+  const groups = groupGrowthHistory(predictions);
+  const groupKey = groups.has(chartGroup) ? chartGroup : groups.keys().next().value;
+  const group = groupKey ? groups.get(groupKey) : undefined;
+  const forecast = group?.find((row) => row.id === chartPrediction) ?? group?.[0];
+  const growth = group && forecast
+    ? savedGrowthChartData(group, forecast.sex, { units, t }, forecast.id)
+    : null;
+  const dateLabel = (row: SavedPredictionSummary) => new Date(row.createdAt).toLocaleString(locale);
+
   return (
     <div className="w-full max-w-lg space-y-6">
       <header className="space-y-2">
@@ -51,6 +66,50 @@ export function HistoryPageClient() {
         </h1>
         <p className="text-sm text-text-secondary">{t.history.subtitle}</p>
       </header>
+
+      {growth && group && forecast && (
+        <Card>
+          <div className="space-y-4">
+            <Field label={t.history.chartSubject}>
+              {({ id }) => (
+                <Select id={id} value={groupKey} onChange={(event) => {
+                  setChartGroup(event.target.value);
+                  setChartPrediction("");
+                }}>
+                  {[...groups].map(([key, rows]) => (
+                    <option key={key} value={key}>
+                      {rows[0].childName ?? t.history.chartUnlinked(dateLabel(rows[0]))}
+                    </option>
+                  ))}
+                </Select>
+              )}
+            </Field>
+            {group.length > 1 && (
+              <Field label={t.history.chartPredictionDate}>
+                {({ id }) => (
+                  <Select id={id} value={forecast.id} onChange={(event) => setChartPrediction(event.target.value)}>
+                    {group.map((row) => <option key={row.id} value={row.id}>{dateLabel(row)}</option>)}
+                  </Select>
+                )}
+              </Field>
+            )}
+            <GrowthChart
+              key={forecast.id}
+              observed={growth.observed}
+              projectionStart={growth.projectionStart}
+              predicted={growth.predicted}
+              llmPredicted={growth.llmPredicted}
+              referenceBand={growth.referenceBand}
+              sex={forecast.sex}
+              labels={{
+                ...t.results.chart,
+                heightAxis: t.results.chart.heightAxis(heightUnitLabel(units, t)),
+              }}
+            />
+            {growth.predictionChange && <p className="text-sm text-text-secondary">{growth.predictionChange}</p>}
+          </div>
+        </Card>
+      )}
 
       {predictions.length === 0 ? (
         <div className="rounded-lg border border-border bg-surface p-6 text-center">

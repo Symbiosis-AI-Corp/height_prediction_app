@@ -6,6 +6,7 @@ import { PredictionIntro } from "@/components/PredictionIntro";
 import {
   BIRTH_LIMITS,
   ETHNICITY_VALUES,
+  getLocalePredictionEthnicities,
   PARENT_LIMITS,
   adultStatureStats,
   birthLengthStats,
@@ -60,7 +61,8 @@ type Percentiles = {
  * numbers — so this page keeps working when the prediction backend does not.
  */
 export function BirthPredictionClient() {
-  const { t } = useI18n();
+  const { locale, t } = useI18n();
+  const localeEthnicities = getLocalePredictionEthnicities(locale);
   const { units } = useUnits();
 
   const [status, setStatus] = useState<Status>("born");
@@ -166,7 +168,7 @@ export function BirthPredictionClient() {
       mother_height_cm: mother,
       father_height_cm: father,
       predicted_adult_height_cm: prediction.predictedHeightCm,
-      ethnicities,
+      ethnicities: localeEthnicities ?? ethnicities,
     })
       .then(setExplanation)
       .catch((err) =>
@@ -289,17 +291,19 @@ export function BirthPredictionClient() {
           </div>
         </Section>
 
-        <Section title={t.form.ethnicityLegend} description={t.birth.ethnicityHelp}>
-          <OptionGrid
-            label={t.form.ethnicityLegend}
-            options={ETHNICITY_VALUES.map((value) => ({
-              value,
-              label: t.ethnicity[value],
-            }))}
-            selected={ethnicities}
-            onToggle={toggleEthnicity}
-          />
-        </Section>
+        {!localeEthnicities && (
+          <Section title={t.form.ethnicityLegend} description={t.birth.ethnicityHelp}>
+            <OptionGrid
+              label={t.form.ethnicityLegend}
+              options={ETHNICITY_VALUES.map((value) => ({
+                value,
+                label: t.ethnicity[value],
+              }))}
+              selected={ethnicities}
+              onToggle={toggleEthnicity}
+            />
+          </Section>
+        )}
 
         {error && (
           <p

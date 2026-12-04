@@ -48,7 +48,7 @@
     },
     "owner": "bilyhsun",
     "runtimeVersion": {
-      "policy": "appVersion"
+      "policy": "fingerprint"
     },
     "updates": {
       "url": "https://u.expo.dev/84b79d54-aeba-41f9-be60-59e5a86338d0"

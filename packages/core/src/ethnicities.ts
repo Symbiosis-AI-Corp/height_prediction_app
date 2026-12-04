@@ -1,3 +1,5 @@
+import type { Locale } from "./i18n/config";
+
 /**
  * Ethnicity values are the stored, language-independent identifiers. Display
  * labels live in the locale dictionaries under `ethnicity`, keyed by these
@@ -15,6 +17,11 @@ export const ETHNICITY_VALUES = [
 ] as const;
 
 export type EthnicityValue = (typeof ETHNICITY_VALUES)[number];
+
+/** Default for prediction requests in Simplified Chinese. */
+export function getLocalePredictionEthnicities(locale: Locale): EthnicityValue[] | undefined {
+  return locale === "zh-CN" ? ["east_asian"] : undefined;
+}
 
 const ETHNICITY_VALUE_SET = new Set<string>(ETHNICITY_VALUES);
 

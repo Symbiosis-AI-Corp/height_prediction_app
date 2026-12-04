@@ -277,6 +277,9 @@ const en = {
 
   history: {
     title: "My predictions",
+    chartSubject: "Child or individual prediction",
+    chartPredictionDate: "Projection from",
+    chartUnlinked: (date: string) => `Individual prediction · ${date}`,
     subtitle:
       "Saved predictions from your account. Guest predictions are not stored.",
     loading: "Loading history…",
@@ -292,6 +295,8 @@ const en = {
     eyebrow: "Prediction results",
     chart: {
       title: "Height over time",
+      inspectWeb: "Hover, tap, or use the arrow keys to explore heights by age.",
+      inspectMobile: "Tap the chart to explore heights by age.",
       observed: "Measured",
       predicted: "ML prediction",
       llmPredicted: "LLM prediction",
@@ -896,6 +901,9 @@ const zhCN: Dictionary = {
 
   history: {
     title: "我的预测记录",
+    chartSubject: "儿童档案或单次预测",
+    chartPredictionDate: "预测日期",
+    chartUnlinked: (date: string) => `单次预测 · ${date}`,
     subtitle: "您账户中已保存的预测记录。访客模式下的预测不会保存。",
     loading: "正在加载历史记录…",
     failedToLoad: "加载历史记录失败",
@@ -910,6 +918,8 @@ const zhCN: Dictionary = {
     eyebrow: "预测结果",
     chart: {
       title: "身高变化",
+      inspectWeb: "悬停、轻点或使用方向键查看各年龄的身高。",
+      inspectMobile: "轻点图表查看各年龄的身高。",
       observed: "实测",
       predicted: "机器学习预测",
       llmPredicted: "大语言模型预测",

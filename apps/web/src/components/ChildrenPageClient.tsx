@@ -164,6 +164,7 @@ export function ChildrenPageClient() {
                     ) : null}
                     <GrowthChart
                       observed={growth.observed}
+                      projectionStart={growth.projectionStart}
                       predicted={growth.predicted}
                       llmPredicted={growth.llmPredicted}
                       referenceBand={growth.referenceBand}

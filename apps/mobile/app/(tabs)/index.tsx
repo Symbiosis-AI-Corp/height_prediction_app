@@ -28,7 +28,6 @@ export default function PredictScreen() {
     height_cm: first(params.height_cm),
     weight_kg: first(params.weight_kg),
     current_age_years: first(params.current_age_years),
-    target_age_years: first(params.target_age_years),
     mother_height_cm: first(params.mother_height_cm),
     father_height_cm: first(params.father_height_cm),
     mother_weight_kg: first(params.mother_weight_kg),

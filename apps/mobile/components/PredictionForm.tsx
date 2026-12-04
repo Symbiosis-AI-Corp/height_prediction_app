@@ -4,10 +4,11 @@ import { useCallback, useEffect, useMemo, useState } from "react";
 import { StyleSheet, Text, View } from "react-native";
 
 import {
+  ADULT_PREDICTION_AGE,
   CHILD_LIMITS,
   ETHNICITY_VALUES,
+  getLocalePredictionEthnicities,
   MAX_MODEL_CURRENT_AGE,
-  MAX_TARGET_AGE,
   MONTHS_PER_YEAR,
   PARENT_LIMITS,
   ageBreakdownFromDateOfBirth,
@@ -67,10 +68,7 @@ const DEFAULTS = {
   age_months: "0",
   height_cm: "110",
   weight_kg: "20",
-  target_age_years: "18",
 };
-
-const QUICK_TARGET_AGES = [16, 18, 20];
 
 type AgeMode = "years-months" | "dob";
 
@@ -89,7 +87,6 @@ type Values = {
   ageMonths: string;
   heightCm: string;
   weightKg: string;
-  targetAge: string;
   motherHeight: string;
   fatherHeight: string;
   motherWeight: string;
@@ -119,7 +116,6 @@ const toField = (value: number | null | undefined): string =>
 function validate(
   values: Values,
   age: { mode: AgeMode; dobIso: string; currentAge: number },
-  minTargetAge: number,
   profileLocked: boolean,
   t: Dictionary,
   units: UnitSystem,
@@ -197,15 +193,6 @@ function validate(
     }
   }
 
-  const targetAge = toNumber(values.targetAge);
-  if (
-    targetAge === undefined ||
-    targetAge < minTargetAge ||
-    targetAge > MAX_TARGET_AGE
-  ) {
-    return t.form.targetAgeOutOfRange(minTargetAge, MAX_TARGET_AGE);
-  }
-
   return null;
 }
 
@@ -219,6 +206,7 @@ type PredictionFormProps = {
 export function PredictionForm({ initial, initialChildId }: PredictionFormProps) {
   const router = useRouter();
   const { locale, t } = useI18n();
+  const localeEthnicities = getLocalePredictionEthnicities(locale);
   const { units } = useUnits();
   const { isLoaded: authLoaded, isSignedIn } = useAuth();
 
@@ -243,7 +231,6 @@ export function PredictionForm({ initial, initialChildId }: PredictionFormProps)
       : DEFAULTS.age_months,
     heightCm: initial?.height_cm ?? DEFAULTS.height_cm,
     weightKg: initial?.weight_kg ?? DEFAULTS.weight_kg,
-    targetAge: initial?.target_age_years ?? DEFAULTS.target_age_years,
     motherHeight: initial?.mother_height_cm ?? "",
     fatherHeight: initial?.father_height_cm ?? "",
     motherWeight: initial?.mother_weight_kg ?? "",
@@ -348,7 +335,7 @@ export function PredictionForm({ initial, initialChildId }: PredictionFormProps)
    * takes. Derived from whichever mode is active — or from the profile, which
    * outranks both — so there is no second copy to keep in step.
    */
-  const currentAgeForTarget = profileLocked && selectedChild
+  const currentAge = profileLocked && selectedChild
     ? ageYearsFromDateOfBirth(selectedChild.dateOfBirth)
     : dobIsUsable
       ? ageYearsFromDateOfBirth(dobIso)
@@ -364,7 +351,6 @@ export function PredictionForm({ initial, initialChildId }: PredictionFormProps)
         months: toNumber(values.ageMonths) ?? 0,
       };
 
-  const minTargetAge = Math.ceil(currentAgeForTarget + 0.1);
 
   const bmi = useMemo(() => {
     const height = toNumber(values.heightCm);
@@ -384,8 +370,7 @@ export function PredictionForm({ initial, initialChildId }: PredictionFormProps)
   async function handleSubmit() {
     const problem = validate(
       values,
-      { mode: ageMode, dobIso, currentAge: currentAgeForTarget },
-      minTargetAge,
+      { mode: ageMode, dobIso, currentAge },
       profileLocked,
       t,
       units,
@@ -405,14 +390,14 @@ export function PredictionForm({ initial, initialChildId }: PredictionFormProps)
       sex: profileLocked && selectedChild ? selectedChild.sex : Number(values.sex),
       height_cm: toNumber(values.heightCm)!,
       weight_kg: toNumber(values.weightKg)!,
-      current_age_years: currentAgeForTarget,
-      target_age_years: toNumber(values.targetAge)!,
+      current_age_years: currentAge,
+      target_age_years: ADULT_PREDICTION_AGE,
       mother_height_cm: motherHeightCm,
       father_height_cm: fatherHeightCm,
       // Read by the LLM predictor only — the SVR model has no parental features.
       mother_weight_kg: toNumber(values.motherWeight),
       father_weight_kg: toNumber(values.fatherWeight),
-      ethnicities: ethnicities.length > 0 ? ethnicities : undefined,
+      ethnicities: localeEthnicities ?? (ethnicities.length > 0 ? ethnicities : undefined),
     };
 
     try {
@@ -422,14 +407,15 @@ export function PredictionForm({ initial, initialChildId }: PredictionFormProps)
             fatherHeightCm != null &&
             (selectedChild.motherHeightCm !== motherHeightCm ||
               selectedChild.fatherHeightCm !== fatherHeightCm)) ||
-          JSON.stringify(selectedChild.ethnicities) !== JSON.stringify(ethnicities);
+          (!localeEthnicities &&
+            JSON.stringify(selectedChild.ethnicities) !== JSON.stringify(ethnicities));
 
         if (profileChanged) {
           try {
             const updated = await updateChild(selectedChildId, {
               ...(motherHeightCm != null &&
                 fatherHeightCm != null && { motherHeightCm, fatherHeightCm }),
-              ethnicities,
+              ...(!localeEthnicities && { ethnicities }),
             });
             setChildren((prev) =>
               prev.map((child) => (child.id === updated.id ? updated : child)),
@@ -713,51 +699,27 @@ export function PredictionForm({ initial, initialChildId }: PredictionFormProps)
         />
       </Section>
 
-      <Section
-        title={t.form.ethnicityLegend}
-        description={
-          profileLocked
-            ? `${t.form.ethnicityHelp} ${t.form.ethnicityWillSave}`
-            : t.form.ethnicityHelp
-        }
-      >
-        <OptionGrid
-          label={t.form.ethnicityLegend}
-          options={ETHNICITY_VALUES.map((value) => ({
-            value,
-            label: t.ethnicity[value],
-          }))}
-          selected={ethnicities}
-          onToggle={toggleEthnicity}
-        />
-      </Section>
+      {!localeEthnicities && (
+        <Section
+          title={t.form.ethnicityLegend}
+          description={
+            profileLocked
+              ? `${t.form.ethnicityHelp} ${t.form.ethnicityWillSave}`
+              : t.form.ethnicityHelp
+          }
+        >
+          <OptionGrid
+            label={t.form.ethnicityLegend}
+            options={ETHNICITY_VALUES.map((value) => ({
+              value,
+              label: t.ethnicity[value],
+            }))}
+            selected={ethnicities}
+            onToggle={toggleEthnicity}
+          />
+        </Section>
+      )}
 
-      <Section title={t.form.predictionLegend}>
-        <Field label={t.form.predictAtAgeYears}>
-          {() => (
-            <Input
-              keyboardType="number-pad"
-              value={values.targetAge}
-              onChangeText={set("targetAge")}
-            />
-          )}
-        </Field>
-        <View style={styles.quickAges}>
-          {QUICK_TARGET_AGES.map((age) => (
-            <View key={age} style={styles.quickAge}>
-              <Button
-                variant={values.targetAge === String(age) ? "primary" : "secondary"}
-                size="sm"
-                fullWidth
-                disabled={age < minTargetAge}
-                onPress={() => set("targetAge")(String(age))}
-              >
-                {String(age)}
-              </Button>
-            </View>
-          ))}
-        </View>
-      </Section>
 
       {error ? (
         <Card tone="muted" padding="sm">
@@ -829,8 +791,6 @@ const styles = StyleSheet.create({
   dobYear: { flex: 1.4 },
   dobPart: { flex: 1 },
   muted: { fontSize: fontSize.xs, color: theme.semantic.textMuted },
-  quickAges: { flexDirection: "row", gap: theme.space[2] },
-  quickAge: { flex: 1 },
   error: { fontSize: fontSize.sm, color: theme.color.danger[700] },
   disclaimer: {
     fontSize: fontSize.xs,

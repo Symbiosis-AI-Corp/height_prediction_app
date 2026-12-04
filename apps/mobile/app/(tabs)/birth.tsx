@@ -5,6 +5,7 @@ import { useSafeAreaInsets } from "react-native-safe-area-context";
 import {
   BIRTH_LIMITS,
   ETHNICITY_VALUES,
+  getLocalePredictionEthnicities,
   PARENT_LIMITS,
   adultStatureStats,
   birthLengthStats,
@@ -24,7 +25,7 @@ import {
   type StatureStats,
 } from "@notch/core";
 
-import { useTranslations } from "@/components/i18n";
+import { useI18n, useTranslations } from "@/components/i18n";
 import { ScreenHeader } from "@/components/ScreenHeader";
 import { useUnits } from "@/components/units";
 import {
@@ -62,7 +63,8 @@ type Percentiles = {
  */
 export default function BirthScreen() {
   const insets = useSafeAreaInsets();
-  const t = useTranslations();
+  const { locale, t } = useI18n();
+  const localeEthnicities = getLocalePredictionEthnicities(locale);
   const { units } = useUnits();
 
   const [status, setStatus] = useState<Status>("born");
@@ -167,7 +169,7 @@ export default function BirthScreen() {
       mother_height_cm: mother,
       father_height_cm: father,
       predicted_adult_height_cm: prediction.predictedHeightCm,
-      ethnicities,
+      ethnicities: localeEthnicities ?? ethnicities,
     })
       .then(setExplanation)
       .catch((err) =>
@@ -291,17 +293,19 @@ export default function BirthScreen() {
         />
       </Section>
 
-      <Section title={t.form.ethnicityLegend} description={t.birth.ethnicityHelp}>
-        <OptionGrid
-          label={t.form.ethnicityLegend}
-          options={ETHNICITY_VALUES.map((value) => ({
-            value,
-            label: t.ethnicity[value],
-          }))}
-          selected={ethnicities}
-          onToggle={toggleEthnicity}
-        />
-      </Section>
+      {!localeEthnicities && (
+        <Section title={t.form.ethnicityLegend} description={t.birth.ethnicityHelp}>
+          <OptionGrid
+            label={t.form.ethnicityLegend}
+            options={ETHNICITY_VALUES.map((value) => ({
+              value,
+              label: t.ethnicity[value],
+            }))}
+            selected={ethnicities}
+            onToggle={toggleEthnicity}
+          />
+        </Section>
+      )}
 
       {error ? (
         <Card tone="muted" padding="sm">

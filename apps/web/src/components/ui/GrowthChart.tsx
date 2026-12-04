@@ -1,13 +1,20 @@
 "use client";
 
+import { useState } from "react";
 import {
   bandPath,
   buildScales,
   dedupeByAge,
+  growthInspectionAges,
+  growthProjection,
+  heightAlongPath,
+  heightUnitLabel,
   linePath,
+  nearestChartAge,
   type ChartPoint,
 } from "@notch/core";
-import { growthProjection } from "@notch/core";
+import { useI18n } from "@/lib/i18n/context";
+import { useUnits } from "@/lib/units/context";
 
 export type GrowthChartLabels = {
   title: string;
@@ -25,6 +32,7 @@ export type GrowthChartLabels = {
 type GrowthChartProps = {
   /** Measured heights, in any order. Deduped and sorted internally. */
   observed: ChartPoint[];
+  projectionStart?: ChartPoint;
   predicted: ChartPoint;
   llmPredicted?: ChartPoint | null;
   /** The model's calibrated interval at the target age, in the same unit as
@@ -60,6 +68,7 @@ const PADDING = { top: 16, right: 20, bottom: 24, left: 42 };
  */
 export function GrowthChart({
   observed,
+  projectionStart,
   predicted,
   llmPredicted,
   predictedRange,
@@ -67,6 +76,9 @@ export function GrowthChart({
   sex,
   labels,
 }: GrowthChartProps) {
+  const { t, locale } = useI18n();
+  const { units } = useUnits();
+  const [activeAge, setActiveAge] = useState<number | null>(null);
   const points = dedupeByAge(observed);
   const edges: ChartPoint[] = predictedRange
     ? [
@@ -77,6 +89,7 @@ export function GrowthChart({
   // The bands' extremes join the domain, or the shading clips at the axis.
   const all = [
     ...points,
+    ...(projectionStart ? [projectionStart] : []),
     predicted,
     ...(llmPredicted ? [llmPredicted] : []),
     ...edges,
@@ -84,34 +97,36 @@ export function GrowthChart({
   ];
   const scales = buildScales(all, { ...VIEW, padding: PADDING });
 
-  const last = points[points.length - 1];
+  const last = projectionStart ?? points[points.length - 1] ?? predicted;
   const observedPath = points.length > 1 ? linePath(points, scales) : null;
 
   // Follows a typical growth shape between the measurement and the prediction
   // rather than a straight line. Anchored at both ends, so it cannot imply a
   // height the model did not predict. Falls back to a direct segment when the
   // reference offers no shape (both ages past the growth plateau).
-  const projection = growthProjection(last, predicted, sex);
-  const projectionPath = projection.length
-    ? linePath(projection, scales)
-    : linePath([last, predicted], scales);
-
   // Both edges of the interval follow the same curve as the central estimate,
   // anchored to the interval's ends instead of the point prediction.
   const curveTo = (target: ChartPoint) => {
     const curve = growthProjection(last, target, sex);
     return curve.length ? curve : [last, target];
   };
+  const projection = curveTo(predicted);
   const rangeArea = predictedRange
     ? bandPath(curveTo(edges[1]), curveTo(edges[0]), scales)
     : null;
 
-  const llmProjection = llmPredicted
-    ? growthProjection(last, llmPredicted, sex)
-    : [];
-  const llmProjectionPath = llmPredicted
-    ? linePath(llmProjection.length ? llmProjection : [last, llmPredicted], scales)
-    : null;
+  const llmProjection = llmPredicted ? curveTo(llmPredicted) : [];
+  const ages = growthInspectionAges(points, projection, llmProjection);
+  const selected = activeAge != null && ages.includes(activeAge) ? activeAge : null;
+  const markers = selected == null ? [] : [
+    { label: labels.observed, color: "var(--color-primary-700)", height: points.find((p) => p.ageYears === selected)?.heightCm },
+    { label: labels.predicted, color: "var(--color-primary-600)", height: selected === last.ageYears ? undefined : heightAlongPath(projection, selected) },
+    { label: labels.llmPredicted, color: "var(--color-accent-600)", height: selected === last.ageYears ? undefined : heightAlongPath(llmProjection, selected) },
+  ];
+  const format = new Intl.NumberFormat(locale, { maximumFractionDigits: 1 });
+  const values = markers.flatMap(({ label, height }) =>
+    height === undefined ? [] : [`${label} ${format.format(height)} ${heightUnitLabel(units, t)}`]);
+  const readout = selected == null ? t.results.chart.inspectWeb : [t.results.atAge(selected), ...values].join(" · ");
 
   return (
     <figure className="m-0 flex flex-col gap-3">
@@ -127,8 +142,31 @@ export function GrowthChart({
       <svg
         viewBox={`0 0 ${VIEW.width} ${VIEW.height}`}
         className="h-auto w-full overflow-visible"
-        role="img"
-        aria-label={`${labels.title}. ${labels.heightAxis} / ${labels.ageAxis}.`}
+        role="slider"
+        tabIndex={0}
+        aria-label={labels.title}
+        aria-valuemin={ages[0]}
+        aria-valuemax={ages[ages.length - 1]}
+        aria-valuenow={selected ?? ages[0]}
+        aria-valuetext={readout}
+        onFocus={() => setActiveAge((age) => age ?? ages[0])}
+        onBlur={() => setActiveAge(null)}
+        onPointerLeave={(event) => {
+          if (event.pointerType === "mouse" && !event.currentTarget.matches(":focus")) {
+            setActiveAge(null);
+          }
+        }}
+        onKeyDown={(event) => {
+          const index = selected == null ? 0 : ages.indexOf(selected);
+          const next = {
+            ArrowLeft: index - 1, ArrowDown: index - 1,
+            ArrowRight: index + 1, ArrowUp: index + 1,
+            Home: 0, End: ages.length - 1,
+          }[event.key];
+          if (next === undefined) return;
+          event.preventDefault();
+          setActiveAge(ages[Math.max(0, Math.min(ages.length - 1, next))]);
+        }}
       >
         {/* Draw the neutral population reference behind the grid and the
             child's violet projection so the two ranges stay distinct. */}
@@ -185,7 +223,7 @@ export function GrowthChart({
         {/* Projection: measurement to the model's target, following a typical
             growth shape. Dashed so it reads as an estimate, not recorded data. */}
         <path
-          d={projectionPath}
+          d={linePath(projection, scales)}
           fill="none"
           stroke="var(--color-primary-500)"
           strokeWidth={2}
@@ -194,9 +232,9 @@ export function GrowthChart({
           strokeLinejoin="round"
         />
 
-        {llmProjectionPath && (
+        {llmProjection.length > 0 && (
           <path
-            d={llmProjectionPath}
+            d={linePath(llmProjection, scales)}
             fill="none"
             stroke="var(--color-accent-500)"
             strokeWidth={2}
@@ -248,7 +286,30 @@ export function GrowthChart({
             strokeWidth={3}
           />
         )}
+        {selected != null && (
+          <g pointerEvents="none">
+            <line x1={scales.x(selected)} x2={scales.x(selected)}
+              y1={scales.plot.top} y2={scales.plot.bottom}
+              stroke="var(--color-border-strong)" strokeDasharray="3 3" />
+            {markers.map(({ label, color, height }) => height === undefined ? null : (
+              <circle key={label} cx={scales.x(selected)} cy={scales.y(height)}
+                r={4} fill={color} stroke="var(--color-surface)" strokeWidth={1.5} />
+            ))}
+          </g>
+        )}
+        <rect
+          x={scales.plot.left} y={scales.plot.top}
+          width={scales.plot.right - scales.plot.left}
+          height={scales.plot.bottom - scales.plot.top}
+          fill="transparent"
+          className="cursor-crosshair"
+          onPointerMove={(event) => {
+            if (event.pointerType === "mouse") inspect(event);
+          }}
+          onPointerDown={inspect}
+        />
       </svg>
+      <p className="min-h-5 text-xs text-text-secondary">{readout}</p>
 
       <div className="flex flex-wrap items-center gap-x-4 gap-y-1.5">
         <LegendItem color="var(--color-primary-700)" label={labels.observed} />
@@ -287,6 +348,14 @@ export function GrowthChart({
       </div>
     </figure>
   );
+
+  function inspect(event: React.PointerEvent<SVGRectElement>) {
+    const bounds = event.currentTarget.getBoundingClientRect();
+    if (bounds.width <= 0) return;
+    const fraction = (event.clientX - bounds.left) / bounds.width;
+    const x = scales.plot.left + fraction * (scales.plot.right - scales.plot.left);
+    setActiveAge(nearestChartAge(ages, scales, x));
+  }
 }
 
 function LegendItem({

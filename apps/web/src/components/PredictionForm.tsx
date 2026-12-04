@@ -33,9 +33,10 @@ import {
 } from "@notch/core";
 import {
   ETHNICITY_VALUES,
+  getLocalePredictionEthnicities,
   type EthnicityValue,
 } from "@notch/core";
-import { CHILD_LIMITS, MAX_MODEL_CURRENT_AGE, MAX_TARGET_AGE } from "@notch/core";
+import { ADULT_PREDICTION_AGE, CHILD_LIMITS, MAX_MODEL_CURRENT_AGE } from "@notch/core";
 import { useI18n } from "@/lib/i18n/context";
 import { useUnits } from "@/lib/units/context";
 
@@ -66,7 +67,6 @@ const DEFAULTS = {
   current_age_years: 5,
   height_cm: 110,
   weight_kg: 20,
-  target_age_years: 18,
   mother_height_cm: "",
   father_height_cm: "",
 };
@@ -149,6 +149,7 @@ export function PredictionForm() {
   const router = useRouter();
   const searchParams = useSearchParams();
   const { locale, t } = useI18n();
+  const localeEthnicities = getLocalePredictionEthnicities(locale);
   const { units } = useUnits();
 
   const appliedChildIdRef = useRef<string | null>(null);
@@ -175,9 +176,6 @@ export function PredictionForm() {
   );
   const [weightKg, setWeightKg] = useState(() =>
     readNumber(searchParams, "weight_kg", DEFAULTS.weight_kg),
-  );
-  const [targetAge, setTargetAge] = useState(() =>
-    readNumber(searchParams, "target_age_years", DEFAULTS.target_age_years),
   );
   const [motherHeight, setMotherHeight] = useState(() => {
     const value = readOptionalNumber(searchParams, "mother_height_cm");
@@ -404,13 +402,13 @@ export function PredictionForm() {
       height_cm: heightCm,
       weight_kg: weightKg,
       current_age_years: currentAge,
-      target_age_years: targetAge,
+      target_age_years: ADULT_PREDICTION_AGE,
       mother_height_cm: motherHeightCm,
       father_height_cm: fatherHeightCm,
       // Read by the LLM predictor only — the SVR model has no parental features.
       mother_weight_kg: motherWeight ? Number(motherWeight) : undefined,
       father_weight_kg: fatherWeight ? Number(fatherWeight) : undefined,
-      ethnicities: ethnicities.length > 0 ? ethnicities : undefined,
+      ethnicities: localeEthnicities ?? (ethnicities.length > 0 ? ethnicities : undefined),
     };
 
     try {
@@ -420,8 +418,9 @@ export function PredictionForm() {
             fatherHeightCm != null &&
             (selectedChild?.motherHeightCm !== motherHeightCm ||
               selectedChild?.fatherHeightCm !== fatherHeightCm)) ||
-          JSON.stringify(selectedChild?.ethnicities ?? []) !==
-            JSON.stringify(ethnicities);
+          (!localeEthnicities &&
+            JSON.stringify(selectedChild?.ethnicities ?? []) !==
+              JSON.stringify(ethnicities));
 
         if (profileChanged) {
           try {
@@ -431,7 +430,7 @@ export function PredictionForm() {
                   motherHeightCm,
                   fatherHeightCm,
                 }),
-              ethnicities,
+              ...(!localeEthnicities && { ethnicities }),
             });
             setChildren((prev) =>
               prev.map((child) => (child.id === updated.id ? updated : child)),
@@ -492,12 +491,7 @@ export function PredictionForm() {
     }
   }
 
-  const ethnicityOptions = ETHNICITY_VALUES.map((value) => ({
-    value,
-    label: t.ethnicity[value],
-  }));
 
-  const minTargetAge = Math.ceil(currentAge + 0.1);
 
   return (
     <div className="grid w-full max-w-xl items-start gap-6 lg:max-w-6xl lg:grid-cols-[minmax(0,2fr)_minmax(0,3fr)] lg:gap-8">
@@ -822,55 +816,30 @@ export function PredictionForm() {
           </div>
         </Section>
 
-        <Section
-          title={t.form.ethnicityLegend}
-          description={
-            <>
-              {t.form.ethnicityHelp}
-              <SignedIn>
-                {profileLocked && <> {t.form.ethnicityWillSave}</>}
-              </SignedIn>
-            </>
-          }
-        >
-          <OptionGrid
-            label={t.form.ethnicityLegend}
-            options={ethnicityOptions}
-            selected={ethnicities}
-            onToggle={toggleEthnicity}
-          />
-        </Section>
+        {!localeEthnicities && (
+          <Section
+            title={t.form.ethnicityLegend}
+            description={
+              <>
+                {t.form.ethnicityHelp}
+                <SignedIn>
+                  {profileLocked && <> {t.form.ethnicityWillSave}</>}
+                </SignedIn>
+              </>
+            }
+          >
+            <OptionGrid
+              label={t.form.ethnicityLegend}
+              options={ETHNICITY_VALUES.map((value) => ({
+                value,
+                label: t.ethnicity[value],
+              }))}
+              selected={ethnicities}
+              onToggle={toggleEthnicity}
+            />
+          </Section>
+        )}
 
-        <Section title={t.form.predictionLegend}>
-          <Field label={t.form.predictAtAgeYears}>
-            {({ id }) => (
-              <Input
-                id={id}
-                type="number"
-                min={minTargetAge}
-                max={MAX_TARGET_AGE}
-                step={1}
-                required
-                value={targetAge}
-                onChange={(e) => setTargetAge(Number(e.target.value))}
-              />
-            )}
-          </Field>
-          <div className="flex gap-2">
-            {[16, 18, 20].map((age) => (
-              <Button
-                key={age}
-                type="button"
-                variant={targetAge === age ? "primary" : "secondary"}
-                size="sm"
-                disabled={age < minTargetAge}
-                onClick={() => setTargetAge(age)}
-              >
-                {age}
-              </Button>
-            ))}
-          </div>
-        </Section>
 
         {error && (
           <p

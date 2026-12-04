@@ -8,13 +8,16 @@ import {
   displayError,
   fetchPredictionHistory,
   formatHeight,
+  groupGrowthHistory,
+  heightUnitLabel,
+  savedGrowthChartData,
   type SavedPredictionSummary,
 } from "@notch/core";
 
 import { useI18n } from "@/components/i18n";
 import { RequireAuth } from "@/components/RequireAuth";
 import { useUnits } from "@/components/units";
-import { Button, Card, EmptyState, LoadingBlock, fontSize, theme } from "@/components/ui";
+import { Button, Card, EmptyState, Field, GrowthChart, LoadingBlock, Select, fontSize, theme } from "@/components/ui";
 
 export default function HistoryScreen() {
   return (
@@ -32,6 +35,8 @@ function History() {
   const [predictions, setPredictions] = useState<SavedPredictionSummary[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
+  const [chartGroup, setChartGroup] = useState("");
+  const [chartPrediction, setChartPrediction] = useState("");
 
   useFocusEffect(
     useCallback(() => {
@@ -65,6 +70,15 @@ function History() {
     ]);
   }
 
+  const groups = groupGrowthHistory(predictions);
+  const groupKey = groups.has(chartGroup) ? chartGroup : groups.keys().next().value;
+  const group = groupKey ? groups.get(groupKey) : undefined;
+  const forecast = group?.find((row) => row.id === chartPrediction) ?? group?.[0];
+  const growth = group && forecast
+    ? savedGrowthChartData(group, forecast.sex, { units, t }, forecast.id)
+    : null;
+  const dateLabel = (row: SavedPredictionSummary) => new Date(row.createdAt).toLocaleString(locale);
+
   return (
     <ScrollView
       style={styles.screen}
@@ -89,6 +103,55 @@ function History() {
           actionLabel={t.history.runPrediction}
           onAction={() => router.replace("/")}
         />
+      ) : null}
+
+      {growth && group && groupKey && forecast ? (
+        <Card>
+          <View style={styles.chart}>
+            <Field label={t.history.chartSubject}>
+              {() => (
+                <Select
+                  accessibilityLabel={t.history.chartSubject}
+                  value={groupKey}
+                  options={[...groups].map(([key, rows]) => ({
+                    value: key,
+                    label: rows[0].childName ?? t.history.chartUnlinked(dateLabel(rows[0])),
+                  }))}
+                  onChange={(key) => {
+                    setChartGroup(key);
+                    setChartPrediction("");
+                  }}
+                />
+              )}
+            </Field>
+            {group.length > 1 ? (
+              <Field label={t.history.chartPredictionDate}>
+                {() => (
+                  <Select
+                    accessibilityLabel={t.history.chartPredictionDate}
+                    value={forecast.id}
+                    options={group.map((row) => ({ value: row.id, label: dateLabel(row) }))}
+                    onChange={setChartPrediction}
+                  />
+                )}
+              </Field>
+            ) : null}
+            <GrowthChart
+              key={forecast.id}
+              observed={growth.observed}
+              projectionStart={growth.projectionStart}
+              predicted={growth.predicted}
+              llmPredicted={growth.llmPredicted}
+              referenceBand={growth.referenceBand}
+              sex={forecast.sex}
+              labels={{
+                ...t.results.chart,
+                heightAxis: t.results.chart.heightAxis(heightUnitLabel(units, t)),
+              }}
+            />
+            {growth.predictionChange ? <Text style={styles.body}>{growth.predictionChange}</Text> : null}
+          </View>
+        </Card>
       ) : null}
 
       {predictions.map((p) => (
@@ -135,6 +198,7 @@ const styles = StyleSheet.create({
   screen: { flex: 1, backgroundColor: theme.semantic.canvas },
   page: { paddingHorizontal: theme.space[5], gap: theme.space[4] },
   rowGap: { gap: theme.space[1] + 2 },
+  chart: { gap: theme.space[4] },
   subtitle: {
     fontSize: fontSize.sm,
     lineHeight: 21,

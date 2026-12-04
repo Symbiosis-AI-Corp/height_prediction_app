@@ -146,3 +146,39 @@ export function dedupeByAge(points: ChartPoint[]): ChartPoint[] {
   }
   return [...byAge.values()].sort((a, b) => a.ageYears - b.ageYears);
 }
+
+/** Read the same piecewise-linear path drawn by the chart, without extrapolating. */
+export function heightAlongPath(points: ChartPoint[], age: number): number | undefined {
+  const exact = points.find((point) => point.ageYears === age);
+  if (exact) return exact.heightCm;
+  for (let index = 1; index < points.length; index++) {
+    const from = points[index - 1];
+    const to = points[index];
+    if (age > Math.min(from.ageYears, to.ageYears) && age < Math.max(from.ageYears, to.ageYears)) {
+      const fraction = (age - from.ageYears) / (to.ageYears - from.ageYears);
+      return from.heightCm + fraction * (to.heightCm - from.heightCm);
+    }
+  }
+}
+
+/** Inspect actual measurement ages and each whole year covered by a projection. */
+export function growthInspectionAges(observed: ChartPoint[], ...paths: ChartPoint[][]): number[] {
+  const ages = new Set(observed.map((point) => point.ageYears));
+  for (const path of paths) {
+    if (path.length === 0) continue;
+    const start = path[0].ageYears;
+    const end = path[path.length - 1].ageYears;
+    ages.add(start);
+    ages.add(end);
+    for (let age = Math.ceil(Math.min(start, end)); age < Math.max(start, end); age++) {
+      ages.add(age);
+    }
+  }
+  return [...ages].sort((a, b) => a - b);
+}
+
+export function nearestChartAge(ages: number[], scales: Scales, x: number): number {
+  return ages.reduce((nearest, age) =>
+    Math.abs(scales.x(age) - x) < Math.abs(scales.x(nearest) - x) ? age : nearest,
+  );
+}

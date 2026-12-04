@@ -1,17 +1,23 @@
 import { useState } from "react";
-import { StyleSheet, Text, View } from "react-native";
+import { Pressable, StyleSheet, Text, View } from "react-native";
 import Svg, { Circle, G, Line, Path, Text as SvgText } from "react-native-svg";
 
 import {
   bandPath,
   buildScales,
   dedupeByAge,
+  growthInspectionAges,
   growthProjection,
+  heightAlongPath,
+  heightUnitLabel,
   linePath,
+  nearestChartAge,
   type ChartPoint,
 } from "@notch/core";
 
 import { fontSize, theme } from "./theme";
+import { useI18n } from "@/components/i18n";
+import { useUnits } from "@/components/units";
 
 export type GrowthChartLabels = {
   title: string;
@@ -28,6 +34,7 @@ export type GrowthChartLabels = {
 
 type GrowthChartProps = {
   observed: ChartPoint[];
+  projectionStart?: ChartPoint;
   predicted: ChartPoint;
   llmPredicted?: ChartPoint | null;
   /** The model's calibrated interval at the target age, in the same unit as
@@ -60,6 +67,7 @@ const PADDING = { top: 16, right: 20, bottom: 24, left: 42 };
  */
 export function GrowthChart({
   observed,
+  projectionStart,
   predicted,
   llmPredicted,
   predictedRange,
@@ -67,7 +75,10 @@ export function GrowthChart({
   sex,
   labels,
 }: GrowthChartProps) {
+  const { t, locale } = useI18n();
+  const { units } = useUnits();
   const [width, setWidth] = useState(0);
+  const [activeAge, setActiveAge] = useState<number | null>(null);
 
   const points = dedupeByAge(observed);
   const edges: ChartPoint[] = predictedRange
@@ -79,6 +90,7 @@ export function GrowthChart({
   // The bands' extremes join the domain, or the shading clips at the axis.
   const all = [
     ...points,
+    ...(projectionStart ? [projectionStart] : []),
     predicted,
     ...(llmPredicted ? [llmPredicted] : []),
     ...edges,
@@ -91,7 +103,20 @@ export function GrowthChart({
     ? buildScales(all, { width, height: HEIGHT, padding: PADDING })
     : null;
 
-  const last = points[points.length - 1];
+  const last = projectionStart ?? points[points.length - 1] ?? predicted;
+  const projection = projectionOr(last, predicted, sex);
+  const llmProjection = llmPredicted ? projectionOr(last, llmPredicted, sex) : [];
+  const ages = growthInspectionAges(points, projection, llmProjection);
+  const selected = activeAge != null && ages.includes(activeAge) ? activeAge : null;
+  const markers = selected == null ? [] : [
+    { label: labels.observed, color: theme.color.primary[700], height: points.find((p) => p.ageYears === selected)?.heightCm },
+    { label: labels.predicted, color: theme.color.primary[600], height: selected === last.ageYears ? undefined : heightAlongPath(projection, selected) },
+    { label: labels.llmPredicted, color: theme.color.accent[600], height: selected === last.ageYears ? undefined : heightAlongPath(llmProjection, selected) },
+  ];
+  const format = new Intl.NumberFormat(locale, { maximumFractionDigits: 1 });
+  const values = markers.flatMap(({ label, height }) =>
+    height === undefined ? [] : [`${label} ${format.format(height)} ${heightUnitLabel(units, t)}`]);
+  const readout = selected == null ? t.results.chart.inspectMobile : [t.results.atAge(selected), ...values].join(" · ");
 
   return (
     <View style={styles.figure}>
@@ -106,7 +131,7 @@ export function GrowthChart({
         style={styles.plot}
         onLayout={(event) => setWidth(event.nativeEvent.layout.width)}
       >
-        {scales && last ? (
+        {scales ? (
           <Svg width={width} height={HEIGHT}>
             {/* Draw the neutral population reference behind the grid and the
                 child's violet projection so the two ranges stay distinct. */}
@@ -169,10 +194,7 @@ export function GrowthChart({
             {/* Growth-shaped projection, anchored at both ends — identical maths
                 to the web, so the two platforms cannot disagree about the curve. */}
             <Path
-              d={linePath(
-                projectionOr(last, predicted, sex),
-                scales,
-              )}
+              d={linePath(projection, scales)}
               fill="none"
               stroke={theme.color.primary[500]}
               strokeWidth={2}
@@ -182,7 +204,7 @@ export function GrowthChart({
 
             {llmPredicted ? (
               <Path
-                d={linePath(projectionOr(last, llmPredicted, sex), scales)}
+                d={linePath(llmProjection, scales)}
                 fill="none"
                 stroke={theme.color.accent[500]}
                 strokeWidth={2}
@@ -233,10 +255,37 @@ export function GrowthChart({
                 strokeWidth={3}
               />
             ) : null}
+            {selected != null ? (
+              <G>
+                <Line x1={scales.x(selected)} x2={scales.x(selected)}
+                  y1={scales.plot.top} y2={scales.plot.bottom}
+                  stroke={theme.semantic.borderStrong} strokeDasharray="3,3" />
+                {markers.map(({ label, color, height }) => height === undefined ? null : (
+                  <Circle key={label} cx={scales.x(selected)} cy={scales.y(height)}
+                    r={4} fill={color} stroke={theme.semantic.surface} strokeWidth={1.5} />
+                ))}
+              </G>
+            ) : null}
           </Svg>
+        ) : null}
+        {scales ? (
+          <Pressable
+            style={StyleSheet.absoluteFill}
+            accessibilityRole="adjustable"
+            accessibilityLabel={labels.title}
+            accessibilityValue={{ text: readout }}
+            accessibilityActions={[{ name: "increment" }, { name: "decrement" }]}
+            onAccessibilityAction={(event) => {
+              const index = selected == null ? -1 : ages.indexOf(selected);
+              const step = event.nativeEvent.actionName === "increment" ? 1 : -1;
+              setActiveAge(ages[Math.max(0, Math.min(ages.length - 1, index + step))]);
+            }}
+            onPress={(event) => setActiveAge(nearestChartAge(ages, scales, event.nativeEvent.locationX))}
+          />
         ) : null}
       </View>
 
+      <Text style={styles.legendLabel}>{readout}</Text>
       <View style={styles.legend}>
         <LegendItem color={theme.color.primary[700]} label={labels.observed} />
         <LegendItem color={theme.color.primary[600]} label={labels.predicted} ring />

@@ -30,12 +30,11 @@
  */
 export const MAX_MODEL_CURRENT_AGE = 15;
 
-/**
- * Beyond this a target age is pure extrapolation. Adult height is essentially
- * reached, and the model barely separates 22 from 25 — 88.0 against 87.2 cm of
- * predicted gain for the same child. Capping here costs nothing real.
- */
-export const MAX_TARGET_AGE = 20;
+/** Target for new adult-height predictions in both apps. */
+export const ADULT_PREDICTION_AGE = 21;
+
+/** Cap target ages at the adult prediction age to limit model extrapolation. */
+export const MAX_TARGET_AGE = ADULT_PREDICTION_AGE;
 
 /**
  * Plausible ranges for a child's own measurements.
