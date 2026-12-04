@@ -57,16 +57,16 @@ export async function generateMetadata(): Promise<Metadata> {
   return {
     title: t.metadata.title,
     description: t.metadata.description,
-    icons: {
-      icon: "/logo.png",
-      apple: "/logo.png",
-    },
   };
 }
 
 export const dynamic = "force-dynamic";
 
-export default async function RootLayout({ children }: LayoutProps<"/">) {
+export default async function RootLayout({
+  children,
+}: {
+  children: React.ReactNode;
+}) {
   const locale = await readLocale();
   const units = await readUnits();
 
