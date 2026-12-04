@@ -54,6 +54,7 @@ jobs:
       - run: npm ci
         working-directory: .
       - name: Build production packages
+        id: build
         env:
           EXPO_TOKEN: ${{ secrets.EXPO_TOKEN }}
         run: |
@@ -61,10 +62,19 @@ jobs:
             echo '::error::Set the EXPO_TOKEN repository secret to release to Expo.'
             exit 1
           fi
-          npx --yes eas-cli@28.0.0 build --platform all --profile production --non-interactive --wait
+          builds=$(npx --yes eas-cli@28.0.0 build --platform all --profile production --non-interactive --wait --json)
+          ios_build_id=$(jq -er '.[] | select((.platform | ascii_downcase) == "ios") | .id | strings | select(length > 0)' <<< "$builds")
+          echo "ios_build_id=$ios_build_id" >> "$GITHUB_OUTPUT"
       - name: Publish production update
         env:
           EXPO_TOKEN: ${{ secrets.EXPO_TOKEN }}
         run: >-
           npx --yes eas-cli@28.0.0 update --platform all --channel production
           --environment production --non-interactive --message "GitHub $GITHUB_SHA"
+      - name: Upload iOS build to TestFlight
+        env:
+          EXPO_TOKEN: ${{ secrets.EXPO_TOKEN }}
+          IOS_BUILD_ID: ${{ steps.build.outputs.ios_build_id }}
+        run: >-
+          npx --yes eas-cli@28.0.0 submit --platform ios --profile production
+          --id "$IOS_BUILD_ID" --non-interactive --wait
