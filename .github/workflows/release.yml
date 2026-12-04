@@ -35,11 +35,15 @@ jobs:
       - run: npm run typecheck
 
   expo:
-    name: Build Android and iOS and publish to Expo
+    name: Expo release (${{ matrix.platform }})
     needs: typecheck
     if: github.ref == 'refs/heads/main' && github.event_name != 'pull_request'
     runs-on: ubuntu-latest
     timeout-minutes: 180
+    strategy:
+      fail-fast: false
+      matrix:
+        platform: [ios, android]
     defaults:
       run:
         working-directory: apps/mobile
@@ -53,28 +57,36 @@ jobs:
           cache: npm
       - run: npm ci
         working-directory: .
-      - name: Build production packages
+      - name: Build production package
         id: build
         env:
           EXPO_TOKEN: ${{ secrets.EXPO_TOKEN }}
+          PLATFORM: ${{ matrix.platform }}
         run: |
           if [[ -z "$EXPO_TOKEN" ]]; then
             echo '::error::Set the EXPO_TOKEN repository secret to release to Expo.'
             exit 1
           fi
-          builds=$(npx --yes eas-cli@28.0.0 build --platform all --profile production --non-interactive --wait --json)
-          ios_build_id=$(jq -er '.[] | select((.platform | ascii_downcase) == "ios") | .id | strings | select(length > 0)' <<< "$builds")
-          echo "ios_build_id=$ios_build_id" >> "$GITHUB_OUTPUT"
-      - name: Publish production update
-        env:
-          EXPO_TOKEN: ${{ secrets.EXPO_TOKEN }}
-        run: >-
-          npx --yes eas-cli@28.0.0 update --platform all --channel production
-          --environment production --non-interactive --message "GitHub $GITHUB_SHA"
+          if [[ "$PLATFORM" == ios ]]; then
+            builds=$(npx --yes eas-cli@28.0.0 build --platform ios --profile production --non-interactive --wait --json)
+            ios_build_id=$(jq -er '[.[] | select((.platform | ascii_downcase) == "ios") | .id | strings | select(length > 0)] | select(length == 1) | .[0]' <<< "$builds")
+            echo "ios_build_id=$ios_build_id" >> "$GITHUB_OUTPUT"
+          else
+            npx --yes eas-cli@28.0.0 build --platform android --profile production --non-interactive --wait
+          fi
       - name: Upload iOS build to TestFlight
+        if: matrix.platform == 'ios'
         env:
           EXPO_TOKEN: ${{ secrets.EXPO_TOKEN }}
           IOS_BUILD_ID: ${{ steps.build.outputs.ios_build_id }}
         run: >-
           npx --yes eas-cli@28.0.0 submit --platform ios --profile production
           --id "$IOS_BUILD_ID" --non-interactive --wait
+      - name: Publish production update
+        if: ${{ !cancelled() && steps.build.outcome == 'success' }}
+        env:
+          EXPO_TOKEN: ${{ secrets.EXPO_TOKEN }}
+          PLATFORM: ${{ matrix.platform }}
+        run: >-
+          npx --yes eas-cli@28.0.0 update --platform "$PLATFORM" --channel production
+          --environment production --non-interactive --message "GitHub $GITHUB_SHA"
