@@ -1,4 +1,5 @@
 import { apiFetch } from "./http";
+import type { Locale } from "./i18n/config";
 import { GenericRequestError } from "./request-error";
 export type PredictRequest = {
   sex: number;
@@ -158,7 +159,7 @@ export async function predict(data: PredictRequest): Promise<PredictResponse> {
 }
 
 export async function predictLlm(
-  data: PredictRequest & { mother_height_cm: number; father_height_cm: number },
+  data: PredictRequest & { mother_height_cm: number; father_height_cm: number; locale?: Locale },
 ): Promise<LlmPredictResponse> {
   const res = await apiFetch("/api/v1/predict/llm", {
     method: "POST",

@@ -211,6 +211,8 @@ export function PredictionForm({ initial, initialChildId }: PredictionFormProps)
   const { isLoaded: authLoaded, isSignedIn } = useAuth();
 
   const [children, setChildren] = useState<ChildProfile[]>([]);
+  const [profilesStatus, setProfilesStatus] = useState<"loading" | "ready" | "error">("loading");
+  const [profilesAttempt, setProfilesAttempt] = useState(0);
   const [selectedChildId, setSelectedChildId] = useState(initialChildId ?? "");
   const [ageMode, setAgeMode] = useState<AgeMode>("years-months");
   const [dob, setDob] = useState<DobParts>(() => defaultDob());
@@ -250,11 +252,6 @@ export function PredictionForm({ initial, initialChildId }: PredictionFormProps)
     parentDefaults !== null && !isParentDefaultsEmpty(parentDefaults);
 
   /**
-   * Both of these return an empty result on 401 rather than throwing, so the web
-   * calls them unconditionally. Native waits for Clerk to load first: until it
-   * has, the bearer-token provider resolves to no token and the request would go
-   * out unauthenticated and come back empty for a user who is in fact signed in.
-   *
    * Refetched every time the form comes back into view, not once. This screen
    * is the root of the stack and stays mounted underneath everything else, so a
    * child added on the Children screen, or details saved during onboarding or on
@@ -268,17 +265,29 @@ export function PredictionForm({ initial, initialChildId }: PredictionFormProps)
       let cancelled = false;
       const keepIfSame = <T,>(next: T) => (prev: T) =>
         JSON.stringify(prev) === JSON.stringify(next) ? prev : next;
-      fetchChildren()
-        .then((rows) => !cancelled && setChildren(keepIfSame(rows)))
-        .catch(() => {});
+      setProfilesStatus("loading");
+      fetchChildren({ requireAuth: true })
+        .then((rows) => {
+          if (cancelled) return;
+          setChildren(keepIfSame(rows));
+          setSelectedChildId((id) => rows.some((child) => child.id === id) ? id : "");
+          setProfilesStatus("ready");
+        })
+        .catch(() => {
+          if (!cancelled) setProfilesStatus("error");
+        });
       fetchParentDefaults()
         .then((d) => !cancelled && setParentDefaults(keepIfSame<ParentDefaults | null>(d)))
         .catch(() => {});
       return () => {
         cancelled = true;
       };
-    }, [authLoaded, isSignedIn]),
+    }, [authLoaded, isSignedIn, profilesAttempt]),
   );
+
+  useEffect(() => {
+    if (initialChildId && isSignedIn) setSelectedChildId(initialChildId);
+  }, [initialChildId, isSignedIn]);
 
   // Signing out empties what a signed-in user had loaded.
   useEffect(() => {
@@ -433,7 +442,7 @@ export function PredictionForm({ initial, initialChildId }: PredictionFormProps)
       // AI insight is Premium-only; free users still get the core ML prediction.
       if (hasParentHeights(inputs)) {
         try {
-          llmResult = await predictLlm(inputs);
+          llmResult = await predictLlm({ ...inputs, locale });
         } catch (err) {
           // An LLM outage reads the same way to a user as a prediction one,
           // and its upstream text is just as unhelpful.
@@ -449,7 +458,7 @@ export function PredictionForm({ initial, initialChildId }: PredictionFormProps)
         result,
         llmResult,
         llmError,
-        childId: selectedChildId || null,
+        childId: selectedChild?.id ?? null,
       };
       savePredictionSession(session);
 
@@ -481,14 +490,12 @@ export function PredictionForm({ initial, initialChildId }: PredictionFormProps)
 
   return (
     <>
-      {isSignedIn ? (
-        <Section
-          title={t.form.childProfileLegend}
-          description={children.length === 0 ? t.form.noProfilesYet : undefined}
-        >
+      <Section title={t.form.aboutYourChild}>
+        {isSignedIn && children.length > 0 ? (
           <Field label={t.form.selectChild}>
             {() => (
               <Select
+                presentation="inline"
                 value={selectedChildId}
                 onChange={setSelectedChildId}
                 accessibilityLabel={t.form.selectChild}
@@ -502,10 +509,18 @@ export function PredictionForm({ initial, initialChildId }: PredictionFormProps)
               />
             )}
           </Field>
-        </Section>
-      ) : null}
-
-      <Section title={t.form.aboutYourChild}>
+        ) : null}
+        {isSignedIn && profilesStatus === "loading" && children.length === 0 ? (
+          <Text accessibilityLiveRegion="polite" style={styles.muted}>{t.common.loading}</Text>
+        ) : null}
+        {isSignedIn && profilesStatus === "error" ? (
+          <View style={styles.stack}>
+            <Text accessibilityLiveRegion="polite" style={styles.muted}>{t.children.failedToLoad}</Text>
+            <Button variant="secondary" onPress={() => setProfilesAttempt((value) => value + 1)}>
+              {t.form.retryProfiles}
+            </Button>
+          </View>
+        ) : null}
         {profileLocked && selectedChild ? (
           <View style={styles.lockedChild}>
             <Text style={styles.lockedName}>{selectedChild.displayName}</Text>

@@ -22,9 +22,9 @@ export type ChildInput = {
   ethnicities?: string[];
 };
 
-export async function fetchChildren(): Promise<ChildProfile[]> {
+export async function fetchChildren({ requireAuth = false } = {}): Promise<ChildProfile[]> {
   const res = await apiFetch("/api/user/children");
-  if (res.status === 401) return [];
+  if (res.status === 401 && !requireAuth) return [];
   if (!res.ok) throw new GenericRequestError("GET /children failed", res.status);
   return res.json();
 }

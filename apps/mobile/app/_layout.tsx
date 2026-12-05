@@ -4,7 +4,7 @@ import * as SecureStore from "expo-secure-store";
 import { Stack } from "expo-router";
 import * as SplashScreen from "expo-splash-screen";
 import { StatusBar } from "expo-status-bar";
-import { useEffect } from "react";
+import { useEffect, useLayoutEffect } from "react";
 import { SafeAreaProvider } from "react-native-safe-area-context";
 
 import { configureApiBaseUrl, configureApiHeaders, tokens } from "@notch/core";
@@ -45,25 +45,22 @@ function resolveApiBaseUrl(): string | undefined {
 }
 
 function ApiBridge({ children }: { children: React.ReactNode }) {
-  const { getToken } = useAuth();
+  const { getToken, isSignedIn } = useAuth();
 
-  useEffect(() => {
+  useLayoutEffect(() => {
     const baseUrl = resolveApiBaseUrl();
     if (baseUrl) configureApiBaseUrl(baseUrl);
 
     configureApiHeaders(async (): Promise<Record<string, string>> => {
-      // Guest / screenshot / flaky Clerk: don't block API calls on a hung getToken.
+      if (!isSignedIn) return {};
       try {
-        const token = await Promise.race([
-          getToken(),
-          new Promise<null>((resolve) => setTimeout(() => resolve(null), 800)),
-        ]);
+        const token = await getToken();
         return token ? { Authorization: `Bearer ${token}` } : {};
       } catch {
         return {};
       }
     });
-  }, [getToken]);
+  }, [getToken, isSignedIn]);
 
   return <>{children}</>;
 }

@@ -55,8 +55,12 @@ function ChildrenList() {
   useFocusEffect(
     useCallback(() => {
       let cancelled = false;
-      fetchChildren()
-        .then((rows) => !cancelled && setChildren(rows))
+      fetchChildren({ requireAuth: true })
+        .then((rows) => {
+          if (cancelled) return;
+          setChildren(rows);
+          setError(null);
+        })
         .catch((err) => !cancelled && setError(displayError(err, t.children.failedToLoad)))
         .finally(() => !cancelled && setLoading(false));
       // Best-effort: without it the cards just show no chart.

@@ -154,6 +154,7 @@ const en = {
     selectChild: "Select child",
     enterManually: "Enter details manually",
     noProfilesYet: "No profiles yet.",
+    retryProfiles: "Reload child profiles",
     addAChild: "Add a child",
     toAutoFill: "to auto-fill the form.",
     aboutYourChild: "About your child",
@@ -307,6 +308,7 @@ const en = {
       heightAxis: (unit: string) => `height (${unit})`,
     },
     atAge: (age: number) => `At age ${formatAgeYears(age)}`,
+    adultHeightHeadline: (height: string) => `The predicted adult height is ${height}`,
     basedOn: (age: number, sexNoun: string, height: string, weight: string) =>
       `Based on a ${formatAgeYears(age)}-year-old ${sexNoun} measuring ${height} and ${weight}.`,
     savedToAccount: "Saved to your account",
@@ -801,6 +803,7 @@ const zhCN: Dictionary = {
     selectChild: "选择孩子",
     enterManually: "手动输入信息",
     noProfilesYet: "还没有档案。",
+    retryProfiles: "重新加载孩子档案",
     addAChild: "添加孩子",
     toAutoFill: "以自动填写表单。",
     aboutYourChild: "孩子信息",
@@ -930,6 +933,7 @@ const zhCN: Dictionary = {
       heightAxis: (unit: string) => `身高（${unit}）`,
     },
     atAge: (age: number) => `${formatAgeYears(age)} 岁时`,
+    adultHeightHeadline: (height: string) => `预测成年身高为 ${height}`,
     basedOn: (age: number, sexNoun: string, height: string, weight: string) =>
       `基于一名 ${formatAgeYears(age)} 岁${sexNoun}，身高 ${height}，体重 ${weight}。`,
     savedToAccount: "已保存到您的账户",

@@ -519,7 +519,7 @@ CORS_ORIGINS=https://app.example.com
 
 ## 13. Roadmap
 
-Single source of truth for product sequencing. Older drafts split “UI modernization,” “native apps,” and “mobile loading / UX / paywall / ads” into separate phase lists; those are merged here. Store listing and privacy wording for IAP/ads lives under `apps/mobile/store/`.
+Store listing, review notes, and privacy disclosures live under `apps/mobile/store/`.
 
 ### Shipped
 
@@ -529,48 +529,46 @@ Single source of truth for product sequencing. Older drafts split “UI moderniz
 | Auth & profiles | Clerk, children, history, parent defaults, account deletion |
 | Design system | Shared tokens + web/mobile UI primitives; growth chart on results / children |
 | Mobile shell | Expo app, branded splash hold, `LoadingBlock` / `EmptyState`, tab navigation, header polish, results motion |
-| Monetization (client) | RevenueCat entitlements, paywall, free caps (1 child / 5 history / no AI), AdMob banner for non‑Premium |
-| Store copy | Review notes, privacy, Play listing updated for Premium + ads |
+| Ads integration | AdMob banner on the native Predict screen and AdSense placements on the web app promo and Support pages. Production delivery needs verification. |
 
-**Monetization rules (current):** free = core ML predict + birth estimate + limited history + one child; Premium = AI insight + unlimited history + multi-child; ads only when `!isPremium`.
+The current release uses an ads-first model. Core predictions, the Baby estimate, and eligible AI insights are free. A free account enables child profiles and saved history. In-app purchases and paywalls are deferred.
 
 ### Next
 
-#### A — Finish monetization for store
+#### A — Launch and verify ads
 
-Merges former “Phase 6 IAP” with the mobile payments/ads work.
-
-- [ ] Create App Store / Play subscription products; wire RevenueCat `premium` entitlement + offerings
-- [ ] Set production RevenueCat / AdMob keys (replace test AdMob app IDs in `app.json`)
-- [ ] Server-side entitlement checks on AI / history / multi-child APIs (client gate is best-effort today)
-- [ ] Confirm App Privacy / Play Data safety match `apps/mobile/store/privacy.md` (purchases + ads)
-- [ ] Optional: web paywall parity for the same Premium features
+- [ ] Verify iOS TestFlight delivery and the selected App Store review build. Verify the Android production AAB in Play internal testing.
+- [ ] Test guest prediction, email sign-in and verification, saved history, and account deletion on release builds. Verify the iOS email-only browser sign-up fallback and the reviewer demo account.
+- [ ] Publish AdMob consent messages, verify `app-ads.txt` against the store listings, and test consent, privacy options, and banner delivery in iOS and Android release builds.
+- [ ] Verify AdSense site approval, production publisher and slot settings, `/ads.txt`, and banner delivery on `/app` and `/support`.
+- [ ] Update the public privacy policy for enabled ad SDKs and scripts. Match App Store App Privacy, Play Contains ads and Data safety, and review notes to the submitted builds.
+- [ ] Add rate limiting and cost alerts for prediction APIs, starting with the per-request AI estimate.
 
 #### B — Smarter predictions
 
 Merges former “Phase 3” / LLM table with model work in [model-retraining.md](model-retraining.md).
 
 - [ ] Retrain / pin model path (`svr-v2` or current Cloud Run model) with velocity / history features as available
-- [ ] Keep LLM as Premium insight (already gated on mobile); deepen grounding / guidance quality
+- [ ] Improve grounding and guidance in the AI estimate.
 - [ ] Shadow or A/B new model versions behind `model_version`
 
 #### C — Product polish & scale
 
 Merges former history polish leftovers, compliance, and family-sharing ideas.
 
+- [ ] Finish configuring and testing Google sign-in on Android and web. On Android, verify the browser redirect, first-time onboarding, and returning-user sign-in.
+- [ ] Add Google and Sign in with Apple together on iOS after the email-only launch.
 - [ ] Export child / history data (CSV)
 - [x] Prediction comparison across visits (“predicted adult height updated from … to …”)
-- [ ] Rate limiting, monitoring, alerting on predict endpoints
+- [ ] Add prediction API reliability monitoring and alerts.
 - [ ] Optional family sharing / pediatrician read-only link (see §10 v2)
 
-```mermaid
-flowchart LR
-  shipped[Shipped_core_mobile_monetization_client]
-  shipped --> A[A_Store_monetization]
-  shipped --> B[B_Smarter_predictions]
-  A --> C[C_Polish_and_scale]
-  B --> C
-```
+### Later — In-app purchases and paywalls
+
+- [ ] Define the paid tier and decide which benefits to offer, such as an ad-free experience or additional AI features.
+- [ ] Create App Store and Google Play subscription products, configure RevenueCat offerings and entitlements, and restore the in-app paywall.
+- [ ] Enforce paid access on the server for gated features. Test purchase, restore, expiration, and cancellation on both platforms.
+- [ ] Update store listings and privacy disclosures for purchases, and repeat release checks before enabling the paid tier.
 
 ---
 
@@ -579,7 +577,7 @@ flowchart LR
 | Decision | Recommendation | Notes |
 |----------|----------------|-------|
 | Auth provider | Clerk | Simpler DX; Auth0 if reusing lab-surveys org |
-| Default target age | 18 years | Adult height; allow user override |
+| Default target age | 20 years | The API still accepts age 21 for older builds and existing result links |
 | Anonymous predict | Yes, with signup CTA | Lowers funnel friction |
 | Backend | FastAPI | Django OK if team prefers ORM familiarity |
 | Repo visibility | Private until launch | |

@@ -75,6 +75,7 @@ type SelectProps = {
   onChange: (value: string) => void;
   placeholder?: string;
   accessibilityLabel?: string;
+  presentation?: "sheet" | "inline";
 };
 
 /**
@@ -93,16 +94,36 @@ export function Select({
   onChange,
   placeholder,
   accessibilityLabel,
+  presentation = "sheet",
 }: SelectProps) {
   const [open, setOpen] = useState(false);
   const selected = options.find((option) => option.value === value);
+  const choices = open ? options.map((option) => {
+    const active = option.value === value;
+    return (
+      <Pressable
+        key={option.value}
+        accessibilityRole="radio"
+        accessibilityState={{ checked: active }}
+        onPress={() => {
+          onChange(option.value);
+          setOpen(false);
+        }}
+        style={({ pressed }) => [styles.sheetRow, pressed && styles.pressed]}
+      >
+        <Text style={active ? styles.sheetRowActive : styles.sheetRowText}>{option.label}</Text>
+        {active ? <Text style={styles.tick}>✓</Text> : null}
+      </Pressable>
+    );
+  }) : null;
 
   return (
     <>
       <Pressable
-        onPress={() => setOpen(true)}
+        onPress={() => setOpen((value) => !value)}
         accessibilityRole="button"
-        accessibilityLabel={accessibilityLabel}
+        accessibilityLabel={[accessibilityLabel, selected?.label].filter(Boolean).join(", ") || undefined}
+        accessibilityState={{ expanded: open }}
         style={({ pressed }) => [
           styles.control,
           styles.selectRow,
@@ -115,7 +136,9 @@ export function Select({
         <Text style={styles.chevron}>⌄</Text>
       </Pressable>
 
-      <Modal
+      {presentation === "inline" ? (
+        open && <View accessibilityRole="radiogroup" style={styles.inlineChoices}>{choices}</View>
+      ) : <Modal
         visible={open}
         animationType="slide"
         transparent
@@ -124,36 +147,22 @@ export function Select({
         <Pressable style={styles.backdrop} onPress={() => setOpen(false)}>
           <Pressable style={styles.sheet} onPress={() => {}}>
             <ScrollView>
-              {options.map((option) => {
-                const active = option.value === value;
-                return (
-                  <Pressable
-                    key={option.value}
-                    onPress={() => {
-                      onChange(option.value);
-                      setOpen(false);
-                    }}
-                    style={({ pressed }) => [
-                      styles.sheetRow,
-                      pressed && styles.pressed,
-                    ]}
-                  >
-                    <Text style={active ? styles.sheetRowActive : styles.sheetRowText}>
-                      {option.label}
-                    </Text>
-                    {active ? <Text style={styles.tick}>✓</Text> : null}
-                  </Pressable>
-                );
-              })}
+              {choices}
             </ScrollView>
           </Pressable>
         </Pressable>
-      </Modal>
+      </Modal>}
     </>
   );
 }
 
 const styles = StyleSheet.create({
+  inlineChoices: {
+    borderWidth: 1,
+    borderColor: theme.semantic.border,
+    borderRadius: theme.radius.md,
+    marginTop: theme.space[1],
+  },
   field: { gap: theme.space[1] + 2 },
   label: {
     fontSize: fontSize.sm,

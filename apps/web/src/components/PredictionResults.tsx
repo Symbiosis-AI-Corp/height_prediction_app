@@ -119,7 +119,9 @@ export function PredictionResults({
       <header className="mb-6 flex flex-col gap-2">
         <div className="flex flex-wrap items-center gap-3">
           <h1 className="text-3xl font-bold tracking-tight text-text-primary">
-            {t.results.atAge(result.target_age_years)}
+            {result.target_age_years >= 18
+              ? t.results.adultHeightHeadline(formatHeight(result.pred_height_cm, units, t))
+              : t.results.atAge(result.target_age_years)}
           </h1>
           {savedToAccount && (
             <Badge tone="success">{t.results.savedToAccount}</Badge>

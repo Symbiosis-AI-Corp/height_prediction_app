@@ -178,7 +178,11 @@ export default function ResultsScreen() {
     >
       <View style={styles.header}>
         <View style={styles.titleRow}>
-          <Text style={styles.title}>{t.results.atAge(result.target_age_years)}</Text>
+          <Text style={styles.title}>
+            {result.target_age_years >= 18
+              ? t.results.adultHeightHeadline(formatHeight(result.pred_height_cm, units, t))
+              : t.results.atAge(result.target_age_years)}
+          </Text>
           {isSignedIn ? (
             <Badge tone="success">{t.results.savedToAccount}</Badge>
           ) : null}
@@ -415,6 +419,7 @@ const styles = StyleSheet.create({
     gap: theme.space[3],
   },
   title: {
+    flexShrink: 1,
     fontSize: fontSize["3xl"],
     fontWeight: "700",
     color: theme.semantic.textPrimary,

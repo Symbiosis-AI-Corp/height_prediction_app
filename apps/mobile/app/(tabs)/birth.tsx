@@ -162,6 +162,7 @@ export default function BirthScreen() {
     setExplainError(null);
     setExplaining(true);
     explainBirthPrediction({
+      locale,
       sex,
       status,
       birth_length_cm: status === "born" ? length : undefined,

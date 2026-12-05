@@ -1,6 +1,7 @@
 import { apiFetch } from "./http";
 import { GenericRequestError } from "./request-error";
 import type { StatureBand } from "./api";
+import type { Locale } from "./i18n/config";
 
 /**
  * Adult height from parental height, for a newborn or a child not yet born.
@@ -130,6 +131,7 @@ export type BirthExplanation = {
 };
 
 export type BirthExplanationRequest = {
+  locale?: Locale;
   sex: number;
   status: "born" | "expecting";
   birth_length_cm?: number;

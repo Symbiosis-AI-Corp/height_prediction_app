@@ -5,6 +5,7 @@ import {
   BIRTH_LIMITS,
   LOCALE_COOKIE,
   PARENT_LIMITS,
+  isLocale,
   isValidParentHeight,
   resolveLocale,
   sanitizeEthnicities,
@@ -70,10 +71,10 @@ export async function POST(request: Request) {
       throw new ValidationError("predicted_adult_height_cm is out of range");
     }
 
-    // From the cookie rather than the body, so a client cannot ask for a
-    // language other than the one it is showing — as on the other LLM route.
-    const cookieStore = await cookies();
-    const locale = resolveLocale(cookieStore.get(LOCALE_COOKIE)?.value);
+    // Native clients send their language preference in the body.
+    const locale = isLocale(raw.locale)
+      ? raw.locale
+      : resolveLocale((await cookies()).get(LOCALE_COOKIE)?.value);
 
     const result = await explainBirthPrediction({
       sex,

@@ -3,6 +3,7 @@ import { NextResponse } from "next/server";
 
 import { LlmError, predictHeightLlm } from "@/lib/llm-predictor";
 import {
+  isLocale,
   isValidParentHeight,
   isValidParentWeight,
   LOCALE_COOKIE,
@@ -61,12 +62,10 @@ export async function POST(request: Request) {
       return parsed;
     };
 
-    // Taken from the cookie rather than the request body so the LLM's language
-    // follows the same source of truth as <html lang>, the page title and
-    // Clerk's UI — and so a client cannot ask for a different language than the
-    // one it is displaying.
-    const cookieStore = await cookies();
-    const locale = resolveLocale(cookieStore.get(LOCALE_COOKIE)?.value);
+    // Native clients send their language preference in the body.
+    const locale = isLocale(raw.locale)
+      ? raw.locale
+      : resolveLocale((await cookies()).get(LOCALE_COOKIE)?.value);
 
     const result = await predictHeightLlm({
       ...base,
