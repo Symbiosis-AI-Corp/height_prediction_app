@@ -1,6 +1,8 @@
 import { formatAgeYears } from "./age";
-import type { ChartPoint } from "./design/chart";
+import { heightAlongPath, type ChartPoint } from "./design/chart";
+import { growthProjection } from "./design/growth-curve";
 import type { Dictionary } from "./i18n/dictionaries";
+import { ADULT_PREDICTION_AGE } from "./model-domain";
 import { formatHeight, heightInDisplayUnit, type UnitSystem } from "./units";
 import type { SavedPredictionSummary } from "./saved-predictions";
 import { statureReferenceBand } from "./stature-reference";
@@ -16,7 +18,7 @@ import { statureReferenceBand } from "./stature-reference";
 export type ChildGrowthChartData = {
   /** One point per measurement, oldest age first. */
   observed: ChartPoint[];
-  /** The most recent prediction's ML estimate at its target age. */
+  /** The projection endpoint shown on the chart, capped at age 20. */
   predicted: ChartPoint;
   projectionStart: ChartPoint;
   predictionChange: string | null;
@@ -78,21 +80,27 @@ export function savedGrowthChartData(
     .sort((a, b) => a.createdAt.localeCompare(b.createdAt))
     .map((row) => ({ ageYears: row.currentAgeYears, heightCm: row.heightCm }))
     .sort((a, b) => a.ageYears - b.ageYears);
+  const projectionStart = { ageYears: latest.currentAgeYears, heightCm: latest.heightCm };
+  const chartEndpoint = (heightCm: number): ChartPoint => {
+    const target = { ageYears: latest.targetAgeYears, heightCm };
+    if (target.ageYears <= ADULT_PREDICTION_AGE) return target;
+
+    const curve = growthProjection(projectionStart, target, sex);
+    const heightAtLimit = heightAlongPath(curve, ADULT_PREDICTION_AGE);
+    return { ageYears: ADULT_PREDICTION_AGE, heightCm: heightAtLimit ?? projectionStart.heightCm };
+  };
+  const predicted = chartEndpoint(latest.predHeightCm);
 
   const bandCm = statureReferenceBand(
     sex,
     observedCm[0].ageYears,
-    Math.max(latest.targetAgeYears, observedCm[observedCm.length - 1].ageYears),
+    Math.max(predicted.ageYears, observedCm[observedCm.length - 1].ageYears),
   );
-  const convert = (points: ChartPoint[]) =>
-    points.map((p) => ({ ...p, heightCm: toDisplay(p.heightCm) }));
+  const convert = (p: ChartPoint) => ({ ...p, heightCm: toDisplay(p.heightCm) });
 
   return {
-    observed: convert(observedCm),
-    projectionStart: {
-      ageYears: latest.currentAgeYears,
-      heightCm: toDisplay(latest.heightCm),
-    },
+    observed: observedCm.map(convert),
+    projectionStart: convert(projectionStart),
     predictionChange:
       previousHeight && previousHeight !== latestHeight
         ? t.children.predictionChange(
@@ -101,16 +109,13 @@ export function savedGrowthChartData(
             latestHeight,
           )
         : null,
-    predicted: {
-      ageYears: latest.targetAgeYears,
-      heightCm: toDisplay(latest.predHeightCm),
-    },
+    predicted: convert(predicted),
     llmPredicted:
       latest.llmPredHeightCm != null
-        ? { ageYears: latest.targetAgeYears, heightCm: toDisplay(latest.llmPredHeightCm) }
+        ? convert(chartEndpoint(latest.llmPredHeightCm))
         : null,
     referenceBand: bandCm
-      ? { upper: convert(bandCm.upper), lower: convert(bandCm.lower) }
+      ? { upper: bandCm.upper.map(convert), lower: bandCm.lower.map(convert) }
       : null,
     measurementCount: new Set(observedCm.map((p) => p.ageYears)).size,
   };

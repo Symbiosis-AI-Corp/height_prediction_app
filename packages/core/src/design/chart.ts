@@ -8,6 +8,8 @@
  * built on Recharts — Recharts has no React Native equivalent at all.
  */
 
+import { ADULT_PREDICTION_AGE } from "../model-domain";
+
 export type ChartPoint = {
   ageYears: number;
   heightCm: number;
@@ -86,11 +88,14 @@ export function buildScales(
 
   const ageStep = spanX > 12 ? 4 : spanX > 6 ? 2 : 1;
   const heightStep = spanY > 60 ? 20 : spanY > 30 ? 10 : 5;
+  const firstAgeTick = ageMax === ADULT_PREDICTION_AGE
+    ? ageMax - Math.floor(spanX / ageStep) * ageStep
+    : ageMin;
 
   return {
     x: (age) => plot.left + ((age - ageMin) / spanX) * (plot.right - plot.left),
     y: (cm) => plot.bottom - ((cm - hMin) / spanY) * (plot.bottom - plot.top),
-    xTicks: ticks(ageMin, ageMax, ageStep),
+    xTicks: ticks(firstAgeTick, ageMax, ageStep),
     yTicks: ticks(hMin, hMax, heightStep),
     plot,
   };
