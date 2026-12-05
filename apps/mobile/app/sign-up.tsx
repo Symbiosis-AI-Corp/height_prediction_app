@@ -1,7 +1,7 @@
 import { isClerkAPIResponseError, useSignUp } from "@clerk/clerk-expo";
 import { useRouter } from "expo-router";
 import { useState } from "react";
-import { Pressable, StyleSheet, Text, View } from "react-native";
+import { Platform, Pressable, StyleSheet, Text, View } from "react-native";
 import * as WebBrowser from "expo-web-browser";
 
 import { apiUrl } from "@notch/core";
@@ -103,7 +103,7 @@ export default function SignUpScreen() {
     try {
       // The deployed web app, which renders Clerk's own <SignUp> and with it
       // the CAPTCHA widget this runtime cannot draw.
-      await WebBrowser.openBrowserAsync(apiUrl("/sign-up"));
+      await WebBrowser.openBrowserAsync(apiUrl(Platform.OS === "ios" ? "/sign-up?emailOnly=1" : "/sign-up"));
     } catch {
       setError(t.auth.browserOpenFailed);
     }

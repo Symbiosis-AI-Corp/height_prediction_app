@@ -1,7 +1,8 @@
-import { useSignIn } from "@clerk/clerk-expo";
+import { useSignIn, useSignUp, useSSO } from "@clerk/clerk-expo";
+import { createURL } from "expo-linking";
 import { useRouter } from "expo-router";
 import { useState } from "react";
-import { Pressable, StyleSheet, Text } from "react-native";
+import { Platform, Pressable, StyleSheet, Text } from "react-native";
 
 import { AuthScreen, authErrorMessage } from "@/components/AuthScreen";
 import { useTranslations } from "@/components/i18n";
@@ -30,6 +31,8 @@ import { Button, Field, Input, fontSize, theme } from "@/components/ui";
  */
 export default function SignInScreen() {
   const { signIn, setActive, isLoaded } = useSignIn();
+  const { isLoaded: isSignUpLoaded } = useSignUp();
+  const { startSSOFlow } = useSSO();
   const router = useRouter();
   const t = useTranslations();
 
@@ -42,15 +45,97 @@ export default function SignInScreen() {
   >(null);
   const [error, setError] = useState<string | null>(null);
   const [submitting, setSubmitting] = useState(false);
+  const [googleSubmitting, setGoogleSubmitting] = useState(false);
+  const [socialSignUp, setSocialSignUp] = useState<NonNullable<Awaited<ReturnType<typeof startSSOFlow>>["signUp"]> | null>(null);
+  const [firstName, setFirstName] = useState("");
+  const [lastName, setLastName] = useState("");
 
   function finish() {
     if (router.canGoBack()) router.back();
     else router.replace("/");
   }
 
+  async function startGoogleSignIn() {
+    if (Platform.OS !== "android" || !isLoaded || !isSignUpLoaded || submitting || googleSubmitting) return;
+
+    setGoogleSubmitting(true);
+    setError(null);
+    try {
+      const result = await startSSOFlow({ strategy: "oauth_google", redirectUrl: createURL("sign-in") });
+      if (result.authSessionResult?.type !== "success") return;
+
+      if (result.createdSessionId && result.setActive) {
+        await result.setActive({ session: result.createdSessionId });
+        if (result.signUp?.createdSessionId === result.createdSessionId) {
+          router.replace("/onboarding");
+        } else {
+          finish();
+        }
+        return;
+      }
+
+      const pending = result.signUp;
+      if (pending?.status === "missing_requirements" && pending.missingFields.length > 0 &&
+          pending.missingFields.every((field) => field === "first_name" || field === "last_name")) {
+        setFirstName(pending.firstName ?? "");
+        setLastName(pending.lastName ?? "");
+        setSocialSignUp(pending);
+        return;
+      }
+
+      if (!(await prepareSecondEmailCode(result.signIn))) setError(t.auth.unsupportedStep);
+    } catch (err) {
+      setError(authErrorMessage(err, t.auth.signInFailed));
+    } finally {
+      setGoogleSubmitting(false);
+    }
+  }
+
+  async function completeSocialSignUp() {
+    if (!isLoaded || !socialSignUp || submitting) return;
+    if (!firstName.trim() || !lastName.trim()) {
+      setError(t.auth.namesRequired);
+      return;
+    }
+
+    setSubmitting(true);
+    setError(null);
+    try {
+      const result = await socialSignUp.update({ firstName: firstName.trim(), lastName: lastName.trim() });
+      if (result.status === "complete") {
+        await setActive({ session: result.createdSessionId });
+        router.replace("/onboarding");
+      } else {
+        setError(t.auth.unsupportedStep);
+      }
+    } catch (err) {
+      setError(authErrorMessage(err, t.auth.signUpFailed));
+    } finally {
+      setSubmitting(false);
+    }
+  }
+
+  async function prepareSecondEmailCode(attempt: typeof signIn) {
+    if (!attempt) return false;
+
+    const status: string = attempt.status ?? "";
+    const secondCode = attempt.supportedSecondFactors?.find((f) => f.strategy === "email_code");
+    if ((status !== "needs_second_factor" && status !== "needs_client_trust") || !secondCode) {
+      return false;
+    }
+
+    await attempt.prepareSecondFactor({
+      strategy: "email_code",
+      emailAddressId: "emailAddressId" in secondCode ? secondCode.emailAddressId : undefined,
+    });
+    setCode("");
+    setFactor("second_email_code");
+    return true;
+  }
+
   /** Step one: hand Clerk the email and see what it will accept. */
   async function identify() {
-    if (!isLoaded || submitting) return;
+    if (!isLoaded || submitting || googleSubmitting) return;
     if (!email.trim()) {
       setError(t.auth.missingCredentials);
       return;
@@ -124,24 +209,7 @@ export default function SignInScreen() {
 
       // Device Trust (or email 2FA): one more emailed code. The status string is
       // widened because SDK 2.x's types predate `needs_client_trust`.
-      const status: string = result.status ?? "";
-      const secondCode = result.supportedSecondFactors?.find(
-        (f) => f.strategy === "email_code",
-      );
-      if (
-        factor !== "second_email_code" &&
-        (status === "needs_second_factor" || status === "needs_client_trust") &&
-        secondCode
-      ) {
-        await signIn.prepareSecondFactor({
-          strategy: "email_code",
-          emailAddressId:
-            "emailAddressId" in secondCode ? secondCode.emailAddressId : undefined,
-        });
-        setCode("");
-        setFactor("second_email_code");
-        return;
-      }
+      if (factor !== "second_email_code" && await prepareSecondEmailCode(result)) return;
 
       setError(t.auth.unsupportedStep);
     } catch (err) {
@@ -160,7 +228,7 @@ export default function SignInScreen() {
     <AuthScreen
       title={t.auth.signInTitle}
       subtitle={
-        factor === "email_code" || factor === "second_email_code"
+        (factor === "email_code" || factor === "second_email_code") && email.trim()
           ? t.auth.verifySubtitle(email.trim())
           : t.auth.signInSubtitle
       }
@@ -169,7 +237,25 @@ export default function SignInScreen() {
       footerAction={t.auth.noAccountAction}
       footerHref="/sign-up"
     >
-      {factor === null ? (
+      {socialSignUp ? (
+        <>
+          <Field label={t.auth.firstNameLabel}>
+            {() => <Input value={firstName} onChangeText={setFirstName} autoComplete="given-name" />}
+          </Field>
+          <Field label={t.auth.lastNameLabel}>
+            {() => <Input value={lastName} onChangeText={setLastName} autoComplete="family-name" />}
+          </Field>
+          <Button size="lg" fullWidth loading={submitting} onPress={completeSocialSignUp}>
+            {t.auth.signUpAction}
+          </Button>
+          <Button variant="ghost" disabled={submitting} onPress={() => {
+            setSocialSignUp(null);
+            setError(null);
+          }}>
+            {t.auth.signInAction}
+          </Button>
+        </>
+      ) : factor === null ? (
         <>
           <Field label={t.auth.emailLabel}>
             {() => (
@@ -191,11 +277,23 @@ export default function SignInScreen() {
             size="lg"
             fullWidth
             loading={submitting}
-            disabled={!isLoaded}
+            disabled={!isLoaded || googleSubmitting}
             onPress={identify}
           >
             {t.auth.signInAction}
           </Button>
+          {Platform.OS === "android" ? (
+            <Button
+              variant="secondary"
+              size="lg"
+              fullWidth
+              loading={googleSubmitting}
+              disabled={!isLoaded || !isSignUpLoaded || submitting}
+              onPress={startGoogleSignIn}
+            >
+              {t.auth.continueWithGoogle}
+            </Button>
+          ) : null}
         </>
       ) : factor === "password" ? (
         <>

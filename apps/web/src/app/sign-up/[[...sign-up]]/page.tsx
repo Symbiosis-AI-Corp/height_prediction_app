@@ -1,6 +1,12 @@
 import { SignUp } from "@clerk/nextjs";
 
-export default function SignUpPage() {
+export default async function SignUpPage({
+  searchParams,
+}: {
+  searchParams: Promise<{ emailOnly?: string | string[] }>;
+}) {
+  const emailOnly = (await searchParams).emailOnly === "1";
+
   return (
     <div className="flex min-h-[60vh] items-center justify-center py-12">
       {/*
@@ -8,7 +14,17 @@ export default function SignUpPage() {
         to <SignUp>, so it fires only on registration — signing in goes wherever
         it was already going and a returning user never sees onboarding again.
       */}
-      <SignUp forceRedirectUrl="/onboarding" />
+      <SignUp
+        forceRedirectUrl="/onboarding"
+        routing={emailOnly ? "hash" : undefined}
+        appearance={emailOnly ? {
+          elements: {
+            socialButtons: { display: "none" },
+            dividerRow: { display: "none" },
+            footerAction: { display: "none" },
+          },
+        } : undefined}
+      />
     </div>
   );
 }
