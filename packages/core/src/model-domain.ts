@@ -30,11 +30,11 @@
  */
 export const MAX_MODEL_CURRENT_AGE = 15;
 
-/** Target for new adult-height predictions in both apps. */
-export const ADULT_PREDICTION_AGE = 21;
+/** Target for new adult-height predictions, where the growth reference ends. */
+export const ADULT_PREDICTION_AGE = 20;
 
-/** Cap target ages at the adult prediction age to limit model extrapolation. */
-export const MAX_TARGET_AGE = ADULT_PREDICTION_AGE;
+/** Keep accepting age 21 from older app builds and existing result links. */
+export const MAX_TARGET_AGE = 21;
 
 /**
  * Plausible ranges for a child's own measurements.
