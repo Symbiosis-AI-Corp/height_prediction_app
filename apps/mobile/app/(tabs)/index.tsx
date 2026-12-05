@@ -22,7 +22,7 @@ export default function PredictScreen() {
 
   const isFocused = useIsFocused();
   const params = useLocalSearchParams();
-  const showTestBanner = isFocused && Object.keys(params).length === 0;
+  const showBanner = isFocused && Object.keys(params).length === 0;
   const initial: Partial<Record<keyof PredictRequest, string>> = {
     sex: first(params.sex),
     height_cm: first(params.height_cm),
@@ -66,7 +66,7 @@ export default function PredictScreen() {
         </Card>
       ) : null}
 
-      {showTestBanner ? <AdsBanner /> : null}
+      {showBanner ? <AdsBanner /> : null}
 
       <PredictionForm initial={initial} initialChildId={first(params.child)} />
     </ScrollView>
