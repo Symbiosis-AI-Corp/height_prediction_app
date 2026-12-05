@@ -8,14 +8,14 @@ import { PredictionResults } from "@/components/PredictionResults";
 import { useTranslations } from "@/lib/i18n/context";
 import { displayError, displayPredictionError } from "@notch/core";
 import {
+  completePredictionSession,
   loadPredictionSession,
   savePredictionSession,
+  startPredictionSession,
   type PredictionSession,
 } from "@notch/core";
 import {
-  hasParentHeights,
   predict,
-  predictLlm,
   type PredictRequest,
 } from "@notch/core";
 import {
@@ -27,6 +27,7 @@ import {
 import type { ChartPoint } from "@notch/core";
 
 function parseInputs(params: URLSearchParams): PredictRequest | null {
+  if (!params.has("sex")) return null;
   const sex = Number(params.get("sex"));
   const height_cm = Number(params.get("height_cm"));
   const weight_kg = Number(params.get("weight_kg"));
@@ -68,6 +69,30 @@ export function ResultsPageClient() {
   const [saved, setSaved] = useState<SavedPredictionSummary[]>([]);
 
   useEffect(() => {
+    let cancelled = false;
+    setLoading(true);
+    setError(null);
+    setSession(null);
+
+    function showSession(next: PredictionSession, alreadySaved = false) {
+      if (cancelled) return;
+      setSession(next);
+      setSavedToAccount(alreadySaved || next.savedToAccount === true);
+      setLoading(false);
+      if (!next.pending) return;
+
+      const completion = completePredictionSession(next, {
+        unavailable: t.form.serviceUnavailable,
+        fallback: t.form.llmFailed,
+      });
+      void completion.result.then((result) => {
+        if (!cancelled) setSession(result);
+      });
+      void completion.saved.then((saved) => {
+        if (!cancelled) setSavedToAccount(saved);
+      });
+    }
+
     async function load() {
       const savedId = searchParams.get("saved");
       if (savedId) {
@@ -75,23 +100,21 @@ export function ResultsPageClient() {
           const res = await fetch(`/api/user/predictions/${savedId}`);
           if (!res.ok) throw new Error(t.results.savedNotFound);
           const detail = (await res.json()) as SavedPredictionDetail;
+          if (cancelled) return;
           const nextSession = sessionFromSaved(detail);
           savePredictionSession(nextSession);
-          setSession(nextSession);
-          setSavedToAccount(true);
+          showSession(nextSession, true);
         } catch (err) {
-          setError(displayError(err, t.results.failedToLoadPrediction));
+          if (!cancelled) setError(displayError(err, t.results.failedToLoadPrediction));
         } finally {
-          setLoading(false);
+          if (!cancelled) setLoading(false);
         }
         return;
       }
 
       const stored = loadPredictionSession();
       if (stored) {
-        setSession(stored);
-        setSavedToAccount(isSignedIn ?? false);
-        setLoading(false);
+        showSession(stored);
         return;
       }
 
@@ -103,25 +126,9 @@ export function ResultsPageClient() {
 
       try {
         const result = await predict(inputs);
-        let llmResult = null;
-        let llmError: string | null = null;
-
-        if (hasParentHeights(inputs)) {
-          try {
-            llmResult = await predictLlm(inputs);
-          } catch (err) {
-            llmError = displayPredictionError(err, {
-              unavailable: t.form.serviceUnavailable,
-              fallback: t.form.llmFailed,
-            });
-          }
-        }
-
-        const nextSession = { inputs, result, llmResult, llmError };
-        savePredictionSession(nextSession);
-        setSession(nextSession);
-        setSavedToAccount(isSignedIn ?? false);
+        if (!cancelled) showSession(startPredictionSession({ inputs, result }, "preview"));
       } catch (err) {
+        if (cancelled) return;
         setError(
           displayPredictionError(err, {
             unavailable: t.form.serviceUnavailable,
@@ -129,15 +136,16 @@ export function ResultsPageClient() {
           }),
         );
       } finally {
-        setLoading(false);
+        if (!cancelled) setLoading(false);
       }
     }
 
-    load();
+    void load();
+    return () => { cancelled = true; };
     // t is only read for fallback messages; excluding it avoids refetching
     // the prediction on every language switch.
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [searchParams, isSignedIn]);
+  }, [searchParams]);
 
   // Fetched unconditionally for signed-in users, then narrowed per child below.
   // Best-effort: a failure leaves the chart with only the current measurement,

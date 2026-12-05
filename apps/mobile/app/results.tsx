@@ -6,9 +6,11 @@ import { useSafeAreaInsets } from "react-native-safe-area-context";
 
 import {
   calculateBmi,
+  completePredictionSession,
   fetchPredictionHistory,
   formatHeight,
   formatWeight,
+  hasParentHeights,
   heightInDisplayUnit,
   heightMeasurement,
   heightUnitLabel,
@@ -22,7 +24,7 @@ import {
 } from "@notch/core";
 
 import { HeightForAgeCard } from "@/components/HeightForAgeCard";
-import { useTranslations } from "@/components/i18n";
+import { useI18n } from "@/components/i18n";
 import { useUnits } from "@/components/units";
 import {
   Badge,
@@ -37,7 +39,7 @@ import {
 export default function ResultsScreen() {
   const insets = useSafeAreaInsets();
   const router = useRouter();
-  const t = useTranslations();
+  const { locale, t } = useI18n();
   const { units } = useUnits();
   const { isSignedIn } = useAuth();
   const fade = useRef(new Animated.Value(0)).current;
@@ -50,8 +52,28 @@ export default function ResultsScreen() {
    * link into this screen yet, so the session written by the form immediately
    * before navigating is the only way in — and it always exists.
    */
-  const [session] = useState<PredictionSession | null>(() => loadPredictionSession());
+  const [initialSession] = useState<PredictionSession | null>(() => loadPredictionSession());
+  const [session, setSession] = useState(initialSession);
+  const [savedToAccount, setSavedToAccount] = useState(initialSession?.savedToAccount === true);
   const [saved, setSaved] = useState<SavedPredictionSummary[]>([]);
+
+  useEffect(() => {
+    if (!initialSession?.pending) return;
+    let cancelled = false;
+    const completion = completePredictionSession(initialSession, {
+      unavailable: t.form.serviceUnavailable,
+      fallback: t.form.llmFailed,
+    }, locale);
+    void completion.result.then((result) => {
+      if (!cancelled) setSession(result);
+    });
+    void completion.saved.then((saved) => {
+      if (!cancelled) setSavedToAccount(saved);
+    });
+    return () => { cancelled = true; };
+    // Finish once with the language selected when this screen opened.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [initialSession]);
 
   useEffect(() => {
     Animated.timing(fade, {
@@ -183,7 +205,7 @@ export default function ResultsScreen() {
               ? t.results.adultHeightHeadline(formatHeight(result.pred_height_cm, units, t))
               : t.results.atAge(result.target_age_years)}
           </Text>
-          {isSignedIn ? (
+          {savedToAccount ? (
             <Badge tone="success">{t.results.savedToAccount}</Badge>
           ) : null}
         </View>
@@ -295,6 +317,12 @@ export default function ResultsScreen() {
           }}
         />
       </Card>
+
+      {session.pending && hasParentHeights(inputs) ? (
+        <Card tone="accent" padding="lg">
+          <Text accessibilityLiveRegion="polite" style={styles.subtitle}>{t.results.llmLoading}</Text>
+        </Card>
+      ) : null}
 
       {llmResult ? (
         <Card tone="accent" padding="lg">

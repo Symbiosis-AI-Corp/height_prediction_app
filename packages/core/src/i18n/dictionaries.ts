@@ -324,6 +324,7 @@ const en = {
     predictedRangeLabel: (confidence: number) =>
       `${Math.round(confidence * 100)}% likely range`,
     llmPrediction: "LLM prediction",
+    llmLoading: "Preparing the AI estimate…",
     midParental: (height: string, model: string) =>
       `Mid-parental height: ${height} · Model: ${model}`,
     llmUnavailable: "LLM prediction unavailable",
@@ -947,6 +948,7 @@ const zhCN: Dictionary = {
     predictedRangeLabel: (confidence: number) =>
       `${Math.round(confidence * 100)}% 可能区间`,
     llmPrediction: "大语言模型预测",
+    llmLoading: "正在生成 AI 预测…",
     midParental: (height: string, model: string) =>
       `父母平均身高：${height} · 模型：${model}`,
     llmUnavailable: "大语言模型预测不可用",

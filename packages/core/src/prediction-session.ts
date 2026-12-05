@@ -1,4 +1,7 @@
-import type { LlmPredictResponse, PredictRequest, PredictResponse } from "./api";
+import { hasParentHeights, predictLlm, type LlmPredictResponse, type PredictRequest, type PredictResponse } from "./api";
+import type { Locale } from "./i18n/config";
+import { displayPredictionError } from "./request-error";
+import { reportGuestPrediction, savePredictionToAccount } from "./saved-predictions";
 
 export type PredictionSession = {
   inputs: PredictRequest;
@@ -6,7 +9,75 @@ export type PredictionSession = {
   llmResult?: LlmPredictResponse | null;
   llmError?: string | null;
   childId?: string | null;
+  requestId?: string;
+  pending?: "save" | "preview";
+  savedToAccount?: boolean;
 };
+
+export function startPredictionSession(
+  session: Pick<PredictionSession, "inputs" | "result" | "childId">,
+  pending: NonNullable<PredictionSession["pending"]> = "save",
+): PredictionSession {
+  const next = { ...session, requestId: `${Date.now()}-${Math.random()}`, pending };
+  savePredictionSession(next);
+  return next;
+}
+
+type Completion = {
+  result: Promise<PredictionSession>;
+  saved: Promise<boolean>;
+};
+
+const completions = new Map<string, Completion>();
+
+export function completePredictionSession(
+  session: PredictionSession,
+  messages: Parameters<typeof displayPredictionError>[1],
+  locale?: Locale,
+): Completion {
+  const { requestId, pending, inputs } = session;
+  if (!requestId || !pending) {
+    return { result: Promise.resolve(session), saved: Promise.resolve(session.savedToAccount ?? false) };
+  }
+  const existing = completions.get(requestId);
+  if (existing) return existing;
+
+  function storeIfCurrent(next: PredictionSession) {
+    if (loadPredictionSession()?.requestId === requestId) savePredictionSession(next);
+  }
+
+  const result = (async () => {
+    const next: PredictionSession = { ...session, pending: undefined };
+    if (hasParentHeights(inputs)) {
+      try {
+        next.llmResult = await predictLlm({ ...inputs, locale });
+      } catch (error) {
+        next.llmError = displayPredictionError(error, messages);
+      }
+    }
+    storeIfCurrent(next);
+    return next;
+  })();
+
+  const saved = result.then(async (next) => {
+    if (pending !== "save") return false;
+    try {
+      const row = await savePredictionToAccount(next);
+      if (!row) {
+        await reportGuestPrediction(next);
+        return false;
+      }
+      storeIfCurrent({ ...next, savedToAccount: true });
+      return true;
+    } catch {
+      return false;
+    }
+  }).finally(() => completions.delete(requestId));
+
+  const completion = { result, saved };
+  completions.set(requestId, completion);
+  return completion;
+}
 
 const STORAGE_KEY = "height-prediction-result";
 

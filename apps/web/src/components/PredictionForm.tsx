@@ -7,9 +7,7 @@ import { SignedIn, SignedOut } from "@clerk/nextjs";
 import { PredictionIntro } from "@/components/PredictionIntro";
 import {
   calculateBmi,
-  hasParentHeights,
   predict,
-  predictLlm,
 } from "@notch/core";
 import {
   ageBreakdownFromDateOfBirth,
@@ -55,11 +53,9 @@ import {
 } from "@/components/ui";
 import {
   inputsToSearchParams,
-  savePredictionSession,
+  startPredictionSession,
 } from "@notch/core";
 import {
-  reportGuestPrediction,
-  savePredictionToAccount,
 } from "@notch/core";
 
 const DEFAULTS = {
@@ -441,41 +437,11 @@ export function PredictionForm() {
       }
 
       const result = await predict(inputs);
-      let llmResult = null;
-      let llmError: string | null = null;
-
-      if (hasParentHeights(inputs)) {
-        try {
-          llmResult = await predictLlm(inputs);
-        } catch (err) {
-          // An LLM outage reads the same way to a user as a prediction one,
-          // and its upstream text is just as unhelpful.
-          llmError = displayPredictionError(err, {
-            unavailable: t.form.serviceUnavailable,
-            fallback: t.form.llmFailed,
-          });
-        }
-      }
-
-      const session = {
+      startPredictionSession({
         inputs,
         result,
-        llmResult,
-        llmError,
         childId: selectedChildId || null,
-      };
-      savePredictionSession(session);
-
-      try {
-        // Returns null on 401, which is how a guest is identified here.
-        const saved = await savePredictionToAccount(session);
-        if (saved === null) {
-          // Only collected if ENABLE_GUEST_DATA_COLLECTION is on server-side.
-          await reportGuestPrediction(session);
-        }
-      } catch {
-        // Save failed — results still work from session storage.
-      }
+      });
 
       window.location.assign(`/results?${inputsToSearchParams(inputs)}`);
     } catch (err) {

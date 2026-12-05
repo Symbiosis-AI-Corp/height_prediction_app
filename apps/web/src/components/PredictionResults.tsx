@@ -17,6 +17,7 @@ import { Badge, Button, Card, GrowthChart, Stat } from "@/components/ui";
 import { HeightForAgeCard } from "@/components/HeightForAgeCard";
 import type { ChartPoint } from "@notch/core";
 import {
+  hasParentHeights,
   inputsToSearchParams,
   type PredictionSession,
 } from "@notch/core";
@@ -257,6 +258,12 @@ export function PredictionResults({
             }}
           />
         </Card>
+
+        {session.pending && hasParentHeights(inputs) && (
+          <Card tone="accent" padding="lg">
+            <p role="status" className="text-sm text-text-secondary">{t.results.llmLoading}</p>
+          </Card>
+        )}
 
         {llmResult && (
           <Card tone="accent" padding="lg">

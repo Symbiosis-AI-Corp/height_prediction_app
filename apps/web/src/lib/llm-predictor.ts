@@ -36,6 +36,11 @@ function openAiUrl(): string {
 const DEFAULT_MODEL = "gpt-5.4-mini";
 const TIMEOUT_MS = 45_000;
 
+function reasoningOptions() {
+  const effort = process.env.OPENAI_REASONING_EFFORT;
+  return effort === "none" || effort === "low" ? { reasoning_effort: effort } : {};
+}
+
 export type LlmPredictionInputs = {
   sex: number;
   height_cm: number;
@@ -157,9 +162,9 @@ Parental build, where given, is a secondary signal only: treat mid-parental heig
 Where ethnicity is provided, you may note in "reasoning" how typical growth for that background compares with the reference — the CDC tables are not stratified by ethnicity, and that context is yours to add.
 Return JSON only with:
 - pred_height_cm: predicted height in cm at target age (number)
-- reasoning: 1-2 sentences explaining the estimate (string)
+- reasoning: one short sentence explaining the estimate (string)
 ${statureBandInstruction}
-- guidance: 1-2 sentences of general, everyday suggestions (string)
+- guidance: at most one short sentence of general, everyday suggestions (string)
 
 Rules for "guidance":
 - Return an empty string when stature_band is "average". Most children need nothing here.
@@ -171,8 +176,8 @@ Rules for "guidance":
 Write the "reasoning" and "guidance" values in ${language}. The JSON keys stay
 exactly as named above in English, and "stature_band" keeps one of its three
 English values — those are identifiers, not prose, and the app supplies its own
-translated label for the band. Only the reader-facing text is translated. Use
-units and number formatting natural to ${language}.
+translated label for the band. Keep all reader-facing prose in ${language}.
+Use units and number formatting natural to that language.
 `;
 }
 
@@ -201,6 +206,7 @@ export async function predictHeightLlm(
       },
       body: JSON.stringify({
         model,
+        ...reasoningOptions(),
         messages: [
           {
             role: "system",
@@ -376,18 +382,17 @@ Return JSON only with:
     inputs.sex === 1 ? "men" : "women"
   } generally. Exactly one of "below_average", "average", or "above_average" (string). Use "average" for roughly the middle 80% of adults.
 - birth_size_band: how this baby's birth size compares with other newborns of the same sex, against a standard reference. Exactly one of "below_average", "average", or "above_average", or an empty string if no birth measurements are given above.
-- reasoning: 2-3 sentences (string). Say what the estimate is based on — the parents' heights — and what the band means in plain words. Where birth measurements exist, say how the baby's size at birth compares, and that birth size is a weak predictor of adult height.
+- reasoning: at most two short sentences (string). Explain that the estimate is based on the parents' heights. If birth measurements are present, briefly compare birth size with the reference and explain that it is a weak predictor of adult height.
 
 Rules:
 - Never diagnose, never name a condition, and never suggest medication, supplements, hormones or any treatment.
 - Being above or below average is not a problem. Do not imply otherwise, and do not alarm the reader.
-- Say that this is a range of likely outcomes rather than a fixed prediction.
+- Describe the given number as an estimate. Say actual adult height can vary.
 - Do not invent measurements that were not given.
 - Where ethnicity is provided, you may note in "reasoning" how the estimate reads against typical adult stature for that background — general references are not stratified by ethnicity, and that context is yours to add. The parents' own heights already carry most of it, so keep the note light.
 
-Write the "reasoning" value in ${language}. The JSON keys stay exactly as named
-above in English, and the two band values keep their English identifiers — the
-app supplies its own translated labels for them.
+Write the entire "reasoning" value in ${language}, without mixing languages.
+${inputs.locale === "zh-CN" && measured ? `For the newborn comparison, use “与其他${inputs.sex === 1 ? "男婴" : "女婴"}相比”.\n` : ""}Keep the JSON keys and the two band identifiers in English.
 `;
 }
 
@@ -419,6 +424,7 @@ export async function explainBirthPrediction(
       },
       body: JSON.stringify({
         model,
+        ...reasoningOptions(),
         messages: [
           {
             role: "system",

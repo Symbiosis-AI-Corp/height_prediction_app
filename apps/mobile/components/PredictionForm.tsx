@@ -22,16 +22,12 @@ import {
   formatWeight,
   fetchParentDefaults,
   formatDateOfBirth,
-  hasParentHeights,
   isParentDefaultsEmpty,
   isValidDateOfBirth,
   predict,
-  predictLlm,
-  reportGuestPrediction,
   resolveEthnicities,
   resolveParentHeights,
-  savePredictionSession,
-  savePredictionToAccount,
+  startPredictionSession,
   updateChild,
   type ChildProfile,
   type Dictionary,
@@ -436,42 +432,11 @@ export function PredictionForm({ initial, initialChildId }: PredictionFormProps)
       }
 
       const result = await predict(inputs);
-      let llmResult = null;
-      let llmError: string | null = null;
-
-      // AI insight is Premium-only; free users still get the core ML prediction.
-      if (hasParentHeights(inputs)) {
-        try {
-          llmResult = await predictLlm({ ...inputs, locale });
-        } catch (err) {
-          // An LLM outage reads the same way to a user as a prediction one,
-          // and its upstream text is just as unhelpful.
-          llmError = displayPredictionError(err, {
-            unavailable: t.form.serviceUnavailable,
-            fallback: t.form.llmFailed,
-          });
-        }
-      }
-
-      const session = {
+      startPredictionSession({
         inputs,
         result,
-        llmResult,
-        llmError,
         childId: selectedChild?.id ?? null,
-      };
-      savePredictionSession(session);
-
-      try {
-        // Returns null on 401, which is how a guest is identified here.
-        const saved = await savePredictionToAccount(session);
-        if (saved === null) {
-          // Only stored if ENABLE_GUEST_DATA_COLLECTION is on server-side.
-          await reportGuestPrediction(session);
-        }
-      } catch {
-        // Save failed — the results screen still reads from the session.
-      }
+      });
 
       // No params: the session store carries the whole result across, which the
       // web cannot rely on because its results page is also reachable by URL.
