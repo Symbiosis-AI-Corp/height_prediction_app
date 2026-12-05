@@ -18,11 +18,13 @@ import {
   fetchParentDefaults,
   formatHeight,
   PARENT_LIMITS,
+  UNIT_SYSTEMS,
   type ParentDefaults,
+  type UnitSystem,
 } from "@notch/core";
 import { useTranslations } from "@/lib/i18n/context";
 import { useUnits } from "@/lib/units/context";
-import { HeightField } from "@/components/ui";
+import { HeightField, SegmentedControl } from "@/components/ui";
 import { displayError } from "@notch/core";
 
 type ChildFormProps = {
@@ -41,7 +43,9 @@ const EMPTY: ChildInput = {
 export function ChildForm({ childId }: ChildFormProps) {
   const router = useRouter();
   const t = useTranslations();
-  const { units } = useUnits();
+  const { units: preferredUnits } = useUnits();
+  const [unitOverride, setUnitOverride] = useState<UnitSystem>();
+  const units = unitOverride ?? preferredUnits;
   const isEdit = Boolean(childId);
 
   const [form, setForm] = useState<ChildInput>(EMPTY);
@@ -256,6 +260,19 @@ export function ChildForm({ childId }: ChildFormProps) {
               ? t.childForm.parentHeightsOverrideHelp
               : t.childForm.parentHeightsHelp}
           </p>
+
+          <div className="space-y-1.5">
+            <span className="block text-sm font-medium text-text-primary">{t.units.settingLabel}</span>
+            <SegmentedControl
+              label={t.units.settingLabel}
+              value={units}
+              onChange={setUnitOverride}
+              options={UNIT_SYSTEMS.map((value) => ({
+                value,
+                label: value === "metric" ? t.units.metric : t.units.imperial,
+              }))}
+            />
+          </div>
 
           <HeightField
             valueCm={motherHeight}

@@ -6,6 +6,7 @@ import { useSafeAreaInsets } from "react-native-safe-area-context";
 import {
   ETHNICITY_VALUES,
   PARENT_LIMITS,
+  UNIT_SYSTEMS,
   createChild,
   displayError,
   fetchChild,
@@ -16,6 +17,7 @@ import {
   type ChildInput,
   type EthnicityValue,
   type ParentDefaults,
+  type UnitSystem,
 } from "@notch/core";
 
 import { useTranslations } from "@/components/i18n";
@@ -54,7 +56,9 @@ export function ChildForm({ childId }: Props) {
   const insets = useSafeAreaInsets();
   const router = useRouter();
   const t = useTranslations();
-  const { units } = useUnits();
+  const { units: preferredUnits } = useUnits();
+  const [unitOverride, setUnitOverride] = useState<UnitSystem>();
+  const units = unitOverride ?? preferredUnits;
 
   const [displayName, setDisplayName] = useState("");
   const [sex, setSex] = useState(1);
@@ -200,6 +204,18 @@ export function ChildForm({ childId }: Props) {
             : t.childForm.parentHeightsHelp
         }
       >
+        <View style={styles.stack}>
+          <Text style={styles.fieldLabel}>{t.units.settingLabel}</Text>
+          <SegmentedControl
+            label={t.units.settingLabel}
+            value={units}
+            onChange={setUnitOverride}
+            options={UNIT_SYSTEMS.map((value) => ({
+              value,
+              label: value === "metric" ? t.units.metric : t.units.imperial,
+            }))}
+          />
+        </View>
         <HeightField
           valueCm={motherHeight}
           onChangeCm={setMotherHeight}
