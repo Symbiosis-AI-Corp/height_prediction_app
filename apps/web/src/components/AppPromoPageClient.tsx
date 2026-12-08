@@ -68,7 +68,7 @@ function StoreBadge({ href, alt }: { href: string; alt: string }) {
   return (
     <a href={href} className="inline-block transition-opacity hover:opacity-85">
       {/* Apple's own badge artwork, unmodified, as their guidelines require. */}
-      <Image src="/app/app-store-badge.svg" alt={alt} width={180} height={60} preload />
+      <Image src="/app/app-store-badge.svg" alt={alt} width={144} height={48} />
     </a>
   );
 }
@@ -103,8 +103,15 @@ export function AppPromoPageClient({
   const storeLinks = (
     <div className="flex flex-wrap items-center gap-3">
       <StoreBadge href={appStoreUrl} alt={c.badgeAlt} />
-      <a href={playStoreUrl} className="rounded-lg border border-white/25 bg-black px-5 py-3 font-semibold text-white transition-opacity hover:opacity-85">
-        {c.play}
+      <a href={playStoreUrl} className="inline-block transition-opacity hover:opacity-85">
+        <Image
+          src={locale === "zh-CN" ? "/app/google-play-badge-zh-cn.png" : "/app/google-play-badge-en.png"}
+          alt={c.play}
+          width={646}
+          height={250}
+          className="h-[72px] w-auto"
+          unoptimized
+        />
       </a>
     </div>
   );
