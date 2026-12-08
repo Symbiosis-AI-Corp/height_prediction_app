@@ -2,7 +2,7 @@ import { openBrowserAsync } from "expo-web-browser";
 import { Modal, Pressable, StyleSheet, Text, View } from "react-native";
 import Svg, { Circle, Path } from "react-native-svg";
 
-import { LOCALES, LOCALE_SHORT_LABELS, UNIT_SYSTEMS, apiUrl } from "@notch/core";
+import { LOCALES, LOCALE_SHORT_LABELS, PUBLISHER_NAME, PUBLISHER_URL, UNIT_SYSTEMS, apiUrl } from "@notch/core";
 
 import { useI18n } from "@/components/i18n";
 import { useUnits } from "@/components/units";
@@ -77,6 +77,9 @@ export function SettingsSheet({ visible, onClose }: SettingsSheetProps) {
               release build. In the sheet rather than the account screen so a
               signed-out reviewer (or parent) can always reach them. */}
           <View style={styles.legalRow}>
+            <Pressable accessibilityRole="link" onPress={() => openBrowserAsync(apiUrl("/support"))}>
+              <Text style={styles.legalLink}>{t.footer.support}</Text>
+            </Pressable>
             <Pressable
               accessibilityRole="link"
               onPress={() => openBrowserAsync(apiUrl("/privacy"))}
@@ -90,6 +93,11 @@ export function SettingsSheet({ visible, onClose }: SettingsSheetProps) {
               <Text style={styles.legalLink}>{t.footer.terms}</Text>
             </Pressable>
           </View>
+          <Pressable accessibilityRole="link" onPress={() => openBrowserAsync(PUBLISHER_URL)}>
+            <Text style={styles.legalLink}>
+              {locale === "zh-CN" ? `由 ${PUBLISHER_NAME} 开发` : `Developed by ${PUBLISHER_NAME}`}
+            </Text>
+          </Pressable>
 
           <Button variant="secondary" size="lg" fullWidth onPress={onClose}>
             {t.header.settingsDone}
@@ -139,7 +147,7 @@ const styles = StyleSheet.create({
   },
   row: { gap: theme.space[1] + 2 },
   rowLabel: { fontSize: fontSize.xs, color: theme.semantic.textSecondary },
-  legalRow: { flexDirection: "row", gap: theme.space[5] },
+  legalRow: { flexDirection: "row", flexWrap: "wrap", gap: theme.space[5] },
   legalLink: {
     fontSize: fontSize.xs,
     fontWeight: "500",

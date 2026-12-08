@@ -426,6 +426,7 @@ const en = {
   },
 
   footer: {
+    support: "Support",
     privacy: "Privacy policy",
     terms: "Terms of use",
   },
@@ -1024,6 +1025,7 @@ const zhCN: Dictionary = {
   },
 
   footer: {
+    support: "帮助与支持",
     privacy: "隐私政策",
     terms: "使用条款",
   },

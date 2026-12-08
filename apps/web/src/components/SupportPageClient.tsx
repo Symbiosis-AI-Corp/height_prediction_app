@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 
-import { LEGAL_CONTACT_EMAIL } from "@/components/LegalPage";
+import { SUPPORT_EMAIL } from "@notch/core";
 import { useI18n } from "@/lib/i18n/context";
 
 /**
@@ -72,10 +72,10 @@ export function SupportPageClient() {
       <section className="mb-10 rounded-lg border border-primary-200 bg-primary-50 p-5">
         <p className="text-xs font-semibold uppercase tracking-wider text-primary-700">{c.contactLabel}</p>
         <a
-          href={`mailto:${LEGAL_CONTACT_EMAIL}?subject=Heightmaxxing%20AI%20support`}
+          href={`mailto:${SUPPORT_EMAIL}?subject=Heightmaxxing%20AI%20support`}
           className="mt-1 block break-all text-lg font-semibold text-primary-800 underline underline-offset-4 hover:text-primary-600"
         >
-          {LEGAL_CONTACT_EMAIL}
+          {SUPPORT_EMAIL}
         </a>
         <p className="mt-2 text-sm text-text-secondary">{c.contactHint}</p>
       </section>

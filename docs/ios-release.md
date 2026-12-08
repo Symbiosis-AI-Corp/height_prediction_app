@@ -96,9 +96,8 @@ Before submitting **for App Store review**, App Store Connect needs:
 - **Privacy policy URL** — `https://<the-deployment>/privacy`. The page exists
   in the web app (with `/terms` beside it, both localized, linked from the web
   footer and the mobile settings sheet), and its content is written from what
-  the code actually does — keep the two in step. The named contact
-  (`LEGAL_CONTACT_EMAIL` in `apps/web/src/components/LegalPage.tsx`) is
-  kangleelab0@gmail.com; it doubles as the listing's support contact.
+  the code actually does. The privacy and support contact is
+  symbiosis.ai.corp@gmail.com.
 - **App Privacy labels** — the questionnaire answers, derived from the actual
   data flows (Supabase via the web API, Clerk for auth, OpenAI for LLM
   predictions, Google Cloud for the ML model):

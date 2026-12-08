@@ -22,6 +22,7 @@ export * from "./i18n/config";
 export * from "./i18n/dictionaries";
 
 // Domain
+export * from "./support";
 export * from "./age";
 export * from "./units";
 export * from "./birth-prediction";

@@ -9,6 +9,12 @@ See how tall your child could grow. Enter a few measurements for an adult height
 ## Keywords (100 max)
 growth,chart,percentile,predictor,calculator,tall,kid,child,baby,parent,teen,boy,girl,adult,cdc,bmi
 
+## Support and credits
+
+- Support URL: https://www.heightmaxxing-ai.app/support
+- Support email: symbiosis.ai.corp@gmail.com
+- Publisher: [Symbiosis AI](https://symbiosis-ai.ca/)
+
 ## Description (4000 max)
 How tall will your child be as an adult? Heightmaxxing AI turns a few simple measurements into a clear, honest estimate, with the range of likely outcomes and the growth path to get there.
 

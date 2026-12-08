@@ -56,7 +56,8 @@ marketing/play-feature-graphic.png here.
 ## Store settings
 - App category: **Health & Fitness** (alternative: Parenting)
 - Tags: Parenting, Health & fitness
-- Contact email: kangleelab0@gmail.com · Website: https://www.heightmaxxing-ai.app/app
+- Contact email: symbiosis.ai.corp@gmail.com · Website: https://www.heightmaxxing-ai.app/app
+- Publisher: [Symbiosis AI](https://symbiosis-ai.ca/)
 - Privacy policy: https://www.heightmaxxing-ai.app/privacy
 
 ## App content answers

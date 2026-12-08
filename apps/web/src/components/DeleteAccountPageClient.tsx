@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 
-import { LEGAL_CONTACT_EMAIL } from "@/components/LegalPage";
+import { SUPPORT_EMAIL } from "@notch/core";
 import { useI18n } from "@/lib/i18n/context";
 
 /**
@@ -111,10 +111,10 @@ export function DeleteAccountPageClient() {
         <h3 className="text-sm font-semibold text-text-primary">{c.emailTitle}</h3>
         <p className="mt-1 text-sm leading-relaxed text-text-secondary">{c.emailBody}</p>
         <a
-          href={`mailto:${LEGAL_CONTACT_EMAIL}?subject=${encodeURIComponent(c.emailSubject)}`}
+          href={`mailto:${SUPPORT_EMAIL}?subject=${encodeURIComponent(c.emailSubject)}`}
           className="mt-2 block break-all text-base font-semibold text-primary-800 underline underline-offset-4 hover:text-primary-600"
         >
-          {LEGAL_CONTACT_EMAIL}
+          {SUPPORT_EMAIL}
         </a>
       </section>
 

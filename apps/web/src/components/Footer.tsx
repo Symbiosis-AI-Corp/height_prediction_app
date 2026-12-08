@@ -1,11 +1,11 @@
 "use client";
 
 import Link from "next/link";
+import { PUBLISHER_NAME, PUBLISHER_URL } from "@notch/core";
 import { useI18n } from "@/lib/i18n/context";
 
 /** Kept here rather than in the shared dictionaries: the iOS app has no footer. */
 const GET_THE_APP = { en: "Get the app", "zh-CN": "下载应用" } as const;
-const SUPPORT = { en: "Support", "zh-CN": "帮助与支持" } as const;
 
 /**
  * Exists mostly for the legal links: App Store review (and common sense) wants
@@ -19,7 +19,10 @@ export function Footer() {
     <footer className="mt-auto border-t border-border">
       <div className="mx-auto flex max-w-3xl flex-wrap items-center justify-between gap-x-4 gap-y-2 px-4 py-5 text-xs text-text-muted">
         <span>
-          © {new Date().getFullYear()} {t.common.appName}
+          © {new Date().getFullYear()} {" "}
+          <a href={PUBLISHER_URL} className="underline underline-offset-2 hover:text-text-primary">
+            {PUBLISHER_NAME}
+          </a>
         </span>
         <nav className="flex flex-wrap gap-x-4 gap-y-2">
           <Link
@@ -32,7 +35,7 @@ export function Footer() {
             href="/support"
             className="transition-colors hover:text-text-primary"
           >
-            {SUPPORT[locale] ?? SUPPORT.en}
+            {t.footer.support}
           </Link>
           <Link
             href="/privacy"

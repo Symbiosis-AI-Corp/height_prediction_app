@@ -1,12 +1,7 @@
 "use client";
 
+import { SUPPORT_EMAIL } from "@notch/core";
 import { useTranslations } from "@/lib/i18n/context";
-
-/**
- * The privacy policy's named contact, doubling as the App Store listing's
- * support contact.
- */
-export const LEGAL_CONTACT_EMAIL = "kangleelab0@gmail.com";
 
 /** Bumped whenever the legal copy in the dictionaries materially changes. */
 const LAST_UPDATED = "2026-09-30";
@@ -67,10 +62,10 @@ export function LegalPage({ document }: { document: "privacy" | "terms" }) {
         <p className="border-t border-border pt-6 text-sm text-text-secondary">
           {t.legal.contactIntro}{" "}
           <a
-            href={`mailto:${LEGAL_CONTACT_EMAIL}`}
+            href={`mailto:${SUPPORT_EMAIL}`}
             className="font-medium text-primary-700 underline underline-offset-2"
           >
-            {LEGAL_CONTACT_EMAIL}
+            {SUPPORT_EMAIL}
           </a>
           .
         </p>
