@@ -115,7 +115,7 @@ export function HistoryPageClient() {
         <div className="rounded-lg border border-border bg-surface p-6 text-center">
           <p className="text-sm text-text-secondary">{t.history.empty}</p>
           <Link
-            href="/"
+            href="/assessment"
             className="mt-3 inline-block text-sm font-medium text-primary-700 hover:text-primary-800"
           >
             {t.history.runPrediction}

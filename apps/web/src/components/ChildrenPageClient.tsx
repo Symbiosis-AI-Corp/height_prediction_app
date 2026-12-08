@@ -137,7 +137,7 @@ export function ChildrenPageClient() {
                   <div className="flex flex-col gap-2">
                     <button
                       type="button"
-                      onClick={() => router.push(`/?child=${child.id}`)}
+                      onClick={() => router.push(`/assessment?child=${child.id}`)}
                       className="text-xs font-medium text-primary-700 hover:text-primary-800"
                     >
                       {t.children.predict}

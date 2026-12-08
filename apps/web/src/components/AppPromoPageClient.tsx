@@ -6,7 +6,7 @@ import Link from "next/link";
 import { useI18n } from "@/lib/i18n/context";
 
 /**
- * Marketing page for the iOS app — the App Store listing's marketing URL.
+ * Public homepage for the web and mobile apps.
  *
  * Its copy lives here rather than in the shared dictionaries: it is web-only
  * marketing text, and keeping it beside the page means editing the pitch never
@@ -15,11 +15,12 @@ import { useI18n } from "@/lib/i18n/context";
  */
 const COPY = {
   en: {
-    eyebrow: "Now on iPhone",
+    eyebrow: "Heightmaxxing AI",
     title: "How tall will your child grow?",
     lead: "Heightmaxxing AI turns a few measurements into an adult height estimate, with the range of likely outcomes and the growth path to get there.",
     badgeAlt: "Download on the App Store",
-    web: "Or try it on the web",
+    play: "Get it on Google Play",
+    web: "Start a web assessment",
     shotsTitle: "Everything in one place",
     shots: ["Enter a few measurements", "Your estimate and percentiles", "The growth curve ahead", "Before birth, too"],
     featuresTitle: "What it does",
@@ -32,16 +33,17 @@ const COPY = {
       ["Every child, over time", "A free account saves each child's profile and prediction history. Guest mode works without one."],
     ],
     ctaTitle: "Get Heightmaxxing AI",
-    ctaLead: "Free on the App Store. English and Simplified Chinese, metric or imperial.",
+    ctaLead: "Available in English and Simplified Chinese, with metric and imperial units.",
     disclaimer: "Estimates for informational purposes only. Not medical advice. If you have concerns about your child's growth, talk to your pediatrician.",
     privacy: "Privacy policy",
   },
   "zh-CN": {
-    eyebrow: "iPhone 版现已推出",
+    eyebrow: "Heightmaxxing AI",
     title: "孩子将来能长多高？",
     lead: "Heightmaxxing AI 根据几项测量数据估算孩子的成年身高，并给出可能的范围和成长曲线。",
     badgeAlt: "在 App Store 下载",
-    web: "或在网页上试用",
+    play: "在 Google Play 下载",
+    web: "开始网页评估",
     shotsTitle: "一个应用，全部搞定",
     shots: ["输入几项测量数据", "预测结果与百分位", "未来的成长曲线", "出生前也能估算"],
     featuresTitle: "主要功能",
@@ -54,7 +56,7 @@ const COPY = {
       ["每个孩子，长期追踪", "免费账户可保存每个孩子的档案和预测记录。也可以不注册，以访客模式使用。"],
     ],
     ctaTitle: "下载 Heightmaxxing AI",
-    ctaLead: "App Store 免费下载。支持中文和英文，公制或英制单位。",
+    ctaLead: "支持简体中文和英文，以及公制和英制单位。",
     disclaimer: "估算结果仅供参考，不构成医疗建议。如对孩子的生长发育有疑虑，请咨询儿科医生。",
     privacy: "隐私政策",
   },
@@ -89,13 +91,23 @@ function Phone({ src, alt, preload = false }: { src: string; alt: string; preloa
 
 export function AppPromoPageClient({
   appStoreUrl,
+  playStoreUrl,
   children,
 }: {
   appStoreUrl: string;
+  playStoreUrl: string;
   children?: React.ReactNode;
 }) {
   const { locale } = useI18n();
   const c = COPY[locale] ?? COPY.en;
+  const storeLinks = (
+    <div className="flex flex-wrap items-center gap-3">
+      <StoreBadge href={appStoreUrl} alt={c.badgeAlt} />
+      <a href={playStoreUrl} className="rounded-lg border border-white/25 bg-black px-5 py-3 font-semibold text-white transition-opacity hover:opacity-85">
+        {c.play}
+      </a>
+    </div>
+  );
 
   return (
     <main className="w-full">
@@ -114,10 +126,10 @@ export function AppPromoPageClient({
             </h1>
             <p className="max-w-lg text-lg leading-relaxed text-primary-50/85 text-pretty">{c.lead}</p>
             <div className="flex flex-wrap items-center gap-x-6 gap-y-3">
-              <StoreBadge href={appStoreUrl} alt={c.badgeAlt} />
-              <Link href="/" className="text-sm font-medium text-neutral-0 underline underline-offset-4 hover:text-primary-100">
+              <a href="/assessment" className="rounded-lg bg-primary-100 px-5 py-3 font-semibold text-primary-900 transition-colors hover:bg-primary-50">
                 {c.web}
-              </Link>
+              </a>
+              {storeLinks}
             </div>
           </div>
           <div className="mx-auto w-full max-w-[300px]">
@@ -162,7 +174,7 @@ export function AppPromoPageClient({
         <Image src="/logo.png" alt="" width={72} height={72} className="rounded-2xl shadow-md" />
         <h2 className="text-3xl font-bold tracking-tight text-text-primary">{c.ctaTitle}</h2>
         <p className="text-text-secondary">{c.ctaLead}</p>
-        <StoreBadge href={appStoreUrl} alt={c.badgeAlt} />
+        {storeLinks}
         <p className="mt-6 max-w-md text-xs leading-relaxed text-text-muted">
           {c.disclaimer}{" "}
           <Link href="/privacy" className="underline underline-offset-2 hover:text-text-primary">

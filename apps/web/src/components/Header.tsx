@@ -13,10 +13,10 @@ import {
 import { NavMenu } from "@/components/NavMenu";
 import { SettingsMenu } from "@/components/SettingsMenu";
 import { Button } from "@/components/ui";
-import { useTranslations } from "@/lib/i18n/context";
+import { useI18n } from "@/lib/i18n/context";
 
 export function Header() {
-  const t = useTranslations();
+  const { t, locale } = useI18n();
 
   return (
     <header className="sticky top-0 z-20 border-b border-border bg-surface/85 backdrop-blur-md">
@@ -41,12 +41,18 @@ export function Header() {
         </Link>
 
         <nav className="flex items-center gap-1 sm:gap-2">
-          <Link
+          <a
+            href="/assessment"
+            className="hidden rounded-md px-3 py-2 text-sm font-medium text-text-secondary transition-colors hover:bg-neutral-100 hover:text-text-primary sm:block"
+          >
+            {locale === "zh-CN" ? "身高评估" : "Assessment"}
+          </a>
+          <a
             href="/birth"
             className="hidden rounded-md px-3 py-2 text-sm font-medium text-text-secondary transition-colors hover:bg-neutral-100 hover:text-text-primary sm:block"
           >
             {t.birth.navLabel}
-          </Link>
+          </a>
           <NavMenu />
           <SettingsMenu />
 

@@ -4,7 +4,7 @@ import Link from "next/link";
 import { useEffect, useRef, useState } from "react";
 import { SignedIn } from "@clerk/nextjs";
 
-import { useTranslations } from "@/lib/i18n/context";
+import { useI18n } from "@/lib/i18n/context";
 
 const itemClassName =
   "rounded-md px-3 py-2 text-sm font-medium text-text-secondary transition-colors hover:bg-neutral-100 hover:text-text-primary";
@@ -20,7 +20,7 @@ const itemClassName =
 export function NavMenu() {
   const [open, setOpen] = useState(false);
   const containerRef = useRef<HTMLDivElement>(null);
-  const t = useTranslations();
+  const { t, locale } = useI18n();
 
   useEffect(() => {
     if (!open) return;
@@ -62,9 +62,12 @@ export function NavMenu() {
           aria-label={t.header.menu}
           className="absolute top-full right-0 z-30 mt-2 flex w-48 flex-col gap-0.5 rounded-lg border border-border bg-surface p-1.5 shadow-lg"
         >
-          <Link href="/birth" onClick={close} className={itemClassName}>
+          <a href="/assessment" className={itemClassName}>
+            {locale === "zh-CN" ? "身高评估" : "Assessment"}
+          </a>
+          <a href="/birth" className={itemClassName}>
             {t.birth.navLabel}
-          </Link>
+          </a>
           <SignedIn>
             <Link href="/children" onClick={close} className={itemClassName}>
               {t.header.myChildren}

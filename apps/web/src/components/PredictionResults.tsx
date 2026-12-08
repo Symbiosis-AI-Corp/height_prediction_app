@@ -43,7 +43,7 @@ export function PredictionResults({
   const { units } = useUnits();
   const { inputs, result, llmResult, llmError } = session;
   const currentBmi = calculateBmi(inputs.weight_kg, inputs.height_cm);
-  const editHref = `/?${inputsToSearchParams(inputs)}`;
+  const editHref = `/assessment?${inputsToSearchParams(inputs)}`;
 
   // The measurement behind this prediction is always plotted; prior ones are
   // added when available. dedupeByAge in the chart collapses repeats.
@@ -378,7 +378,7 @@ export function PredictionResults({
               {t.results.editInputs}
             </Button>
           </Link>
-          <Link href="/" className="flex-1">
+          <Link href="/assessment" className="flex-1">
             <Button size="lg" fullWidth>
               {t.results.newPrediction}
             </Button>

@@ -29,10 +29,10 @@ export function OnboardingPageClient() {
 
       <ParentDefaultsForm
         submitLabel={t.onboarding.saveAndContinue}
-        onSaved={() => router.push("/")}
+        onSaved={() => router.push("/assessment")}
         secondaryAction={
           <Link
-            href="/"
+            href="/assessment"
             className="text-sm font-medium text-text-secondary underline-offset-4 hover:underline"
           >
             {t.onboarding.skip}

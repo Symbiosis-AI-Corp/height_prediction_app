@@ -180,7 +180,7 @@ export function ResultsPageClient() {
         <p className="text-sm text-danger-700">{error}</p>
         <button
           type="button"
-          onClick={() => router.push("/")}
+          onClick={() => router.push("/assessment")}
           className="inline-block rounded-md bg-primary-600 px-4 py-2.5 text-sm font-medium text-white hover:bg-primary-700"
         >
           {t.results.backToForm}
@@ -199,7 +199,7 @@ export function ResultsPageClient() {
           {t.results.noResultsHelp}
         </p>
         <Link
-          href="/"
+          href="/assessment"
           className="inline-block rounded-md bg-primary-600 px-4 py-2.5 text-sm font-medium text-white hover:bg-primary-700"
         >
           {t.results.goToForm}
