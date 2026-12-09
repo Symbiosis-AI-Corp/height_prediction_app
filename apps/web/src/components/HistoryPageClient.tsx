@@ -109,7 +109,7 @@ export function HistoryPageClient() {
         </Card>
       )}
 
-      {!loading && !error && predictions.length === 0 ? (
+      {!loading && !error && predictions.length === 0 && (
         <div className="rounded-lg border border-border bg-surface p-6 text-center">
           <p className="text-sm text-text-secondary">{t.history.empty}</p>
           <Link
@@ -119,8 +119,9 @@ export function HistoryPageClient() {
             {t.history.runPrediction}
           </Link>
         </div>
-      ) : (
-        <ul className="space-y-3">
+      )}
+
+      <ul ref={setHistoryList} className="space-y-3 empty:hidden">
         {predictions.map((prediction) => (
           <li
             key={prediction.id}
@@ -172,7 +173,6 @@ export function HistoryPageClient() {
           </li>
         ))}
       </ul>
-      )}
     </div>
   );
 }
