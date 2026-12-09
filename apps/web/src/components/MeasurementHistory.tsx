@@ -1,6 +1,7 @@
 "use client";
 
 import Link from "next/link";
+import { createPortal } from "react-dom";
 import { useEffect, useRef, useState, type FormEvent } from "react";
 import {
   deleteMeasurement, fetchChildren, fetchMeasurements, formatHeight, formatMeasurementDate,
@@ -12,7 +13,7 @@ import { Button, Card, Field, HeightField, Input, Select } from "@/components/ui
 import { useI18n } from "@/lib/i18n/context";
 import { useUnits } from "@/lib/units/context";
 
-export function MeasurementHistory() {
+export function MeasurementHistory({ historyList }: { historyList: HTMLUListElement | null }) {
   const { t } = useI18n();
   const [children, setChildren] = useState<ChildProfile[] | null>(null);
   const [childId, setChildId] = useState("");
@@ -48,7 +49,7 @@ export function MeasurementHistory() {
                 {children.map(item => <option key={item.id} value={item.id}>{item.displayName}</option>)}
               </Select>}
             </Field>
-            <ChildMeasurements key={child.id} child={child} />
+            <ChildMeasurements key={child.id} child={child} historyList={historyList} />
           </>
         ) : <Link href="/children/new" className="text-sm text-primary-700 underline">{t.measurements.addChild}</Link>}
       </section>
@@ -56,7 +57,10 @@ export function MeasurementHistory() {
   );
 }
 
-function ChildMeasurements({ child }: { child: ChildProfile }) {
+function ChildMeasurements({ child, historyList }: {
+  child: ChildProfile;
+  historyList: HTMLUListElement | null;
+}) {
   const { locale, t } = useI18n();
   const { units } = useUnits();
   const copy = t.measurements;
@@ -166,12 +170,12 @@ function ChildMeasurements({ child }: { child: ChildProfile }) {
         <Button variant="secondary" onClick={() => { setLoadFailed(false); setAttempt(value => value + 1); }}>{copy.retry}</Button>
       </div> : records === null ? <p className="text-sm text-text-secondary">{t.history.loading}</p> : null}
       {records?.length === 0 && !loadFailed && <p className="text-sm text-text-secondary">{copy.empty}</p>}
-      {Boolean(records?.length) && (
-        <ul className="divide-y divide-border">
-          {records?.map(row => <li key={row.id} className="flex items-center justify-between gap-3 py-3">
+      {historyList && records?.length ? createPortal(
+        records.map(row => <li key={row.id} className="flex items-start justify-between gap-3 rounded-lg border border-border bg-surface p-4">
             <div>
-              <p className="text-sm font-semibold">{formatHeight(row.heightCm, units, t)}</p>
-              <p className="text-sm text-text-secondary">
+              <p className="text-sm font-medium text-text-primary">{child.displayName} · {copy.title}</p>
+              <p className="mt-1 text-lg font-semibold text-text-primary">{formatHeight(row.heightCm, units, t)}</p>
+              <p className="mt-1 text-xs text-text-muted">
                 {[formatMeasurementDate(row.measuredOn, locale), row.timeOfDay && copy.times[row.timeOfDay],
                   row.setting && copy.settings[row.setting]].filter(Boolean).join(" · ")}
               </p>
@@ -183,9 +187,9 @@ function ChildMeasurements({ child }: { child: ChildProfile }) {
               </Link>
               <Button variant="ghost" size="sm" disabled={busy} onClick={() => remove(row.id)}>{t.common.delete}</Button>
             </div>
-          </li>)}
-        </ul>
-      )}
+          </li>),
+        historyList,
+      ) : null}
     </>
   );
 }

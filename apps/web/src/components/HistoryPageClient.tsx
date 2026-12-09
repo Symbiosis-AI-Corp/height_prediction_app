@@ -24,6 +24,7 @@ export function HistoryPageClient() {
   const [predictions, setPredictions] = useState<SavedPredictionSummary[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
+  const [historyList, setHistoryList] = useState<HTMLUListElement | null>(null);
   const [chartGroup, setChartGroup] = useState("");
   const [chartPrediction, setChartPrediction] = useState("");
 
@@ -60,7 +61,7 @@ export function HistoryPageClient() {
         <p className="text-sm text-text-secondary">{t.history.subtitle}</p>
       </header>
 
-      <MeasurementHistory />
+      <MeasurementHistory historyList={historyList} />
       {loading && <p className="text-sm text-text-secondary">{t.history.loading}</p>}
       {error && <p className="text-sm text-danger-700">{error}</p>}
 
@@ -120,57 +121,57 @@ export function HistoryPageClient() {
         </div>
       ) : (
         <ul className="space-y-3">
-          {predictions.map((prediction) => (
-            <li
-              key={prediction.id}
-              className="rounded-lg border border-border bg-surface p-4"
-            >
-              <div className="flex items-start justify-between gap-3">
-                <div>
-                  <p className="text-sm font-medium text-text-primary">
-                    {prediction.childName ? (
-                      <span>{prediction.childName} · </span>
-                    ) : null}
-                    {prediction.sex === 1 ? t.common.male : t.common.female} ·{" "}
-                    {t.history.ageTransition(
-                      prediction.currentAgeYears,
-                      prediction.targetAgeYears,
-                    )}
-                  </p>
-                  <p className="mt-1 text-lg font-semibold text-text-primary">
-                    {formatHeight(prediction.predHeightCm, units, t)}
-                    {prediction.llmPredHeightCm != null && (
-                      <span className="ml-2 text-sm font-normal text-accent-700">
-                        {t.history.llmValue(
-                          formatHeight(prediction.llmPredHeightCm, units, t),
-                        )}
-                      </span>
-                    )}
-                  </p>
-                  <p className="mt-1 text-xs text-text-muted">
-                    {new Date(prediction.createdAt).toLocaleString(locale)}
-                  </p>
-                </div>
-                <div className="flex flex-col gap-2">
-                  <button
-                    type="button"
-                    onClick={() => router.push(`/results?saved=${prediction.id}`)}
-                    className="text-xs font-medium text-primary-700 hover:text-primary-800"
-                  >
-                    {t.common.view}
-                  </button>
-                  <button
-                    type="button"
-                    onClick={() => handleDelete(prediction.id)}
-                    className="text-xs text-text-muted hover:text-danger-600"
-                  >
-                    {t.common.delete}
-                  </button>
-                </div>
+        {predictions.map((prediction) => (
+          <li
+            key={prediction.id}
+            className="rounded-lg border border-border bg-surface p-4"
+          >
+            <div className="flex items-start justify-between gap-3">
+              <div>
+                <p className="text-sm font-medium text-text-primary">
+                  {prediction.childName ? (
+                    <span>{prediction.childName} · </span>
+                  ) : null}
+                  {prediction.sex === 1 ? t.common.male : t.common.female} ·{" "}
+                  {t.history.ageTransition(
+                    prediction.currentAgeYears,
+                    prediction.targetAgeYears,
+                  )}
+                </p>
+                <p className="mt-1 text-lg font-semibold text-text-primary">
+                  {formatHeight(prediction.predHeightCm, units, t)}
+                  {prediction.llmPredHeightCm != null && (
+                    <span className="ml-2 text-sm font-normal text-accent-700">
+                      {t.history.llmValue(
+                        formatHeight(prediction.llmPredHeightCm, units, t),
+                      )}
+                    </span>
+                  )}
+                </p>
+                <p className="mt-1 text-xs text-text-muted">
+                  {new Date(prediction.createdAt).toLocaleString(locale)}
+                </p>
               </div>
-            </li>
-          ))}
-        </ul>
+              <div className="flex flex-col gap-2">
+                <button
+                  type="button"
+                  onClick={() => router.push(`/results?saved=${prediction.id}`)}
+                  className="text-xs font-medium text-primary-700 hover:text-primary-800"
+                >
+                  {t.common.view}
+                </button>
+                <button
+                  type="button"
+                  onClick={() => handleDelete(prediction.id)}
+                  className="text-xs text-text-muted hover:text-danger-600"
+                >
+                  {t.common.delete}
+                </button>
+              </div>
+            </div>
+          </li>
+        ))}
+      </ul>
       )}
     </div>
   );
