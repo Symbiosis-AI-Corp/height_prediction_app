@@ -15,6 +15,7 @@ import { tmpdir } from "node:os";
 import { dirname, extname, join, normalize, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import { semantic } from "../../../packages/core/src/design/tokens.ts";
+import { ADULT_PREDICTION_AGE } from "../../../packages/core/src/model-domain.ts";
 
 const [MOBILE, OUT, exportMode = "export", PLATFORM = "ios"] = process.argv.slice(2);
 if (!["", "export", "skip"].includes(exportMode)) {
@@ -281,7 +282,7 @@ try {
     const seeded = await ev(`(async () => {
       const inputs = {
         sex: 1, height_cm: 112, weight_kg: 20,
-        current_age_years: 5, target_age_years: 18,
+        current_age_years: 5, target_age_years: ${ADULT_PREDICTION_AGE},
         mother_height_cm: 165, father_height_cm: 180,
       };
       const res = await fetch("/api/v1/predict", {

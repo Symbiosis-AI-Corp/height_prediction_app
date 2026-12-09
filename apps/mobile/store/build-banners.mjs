@@ -1,5 +1,5 @@
 // App Store product page header / search result banners.
-// usage: node banners.mjs <screenshotsDir> <iconPath> <outDir>
+// usage: node build-banners.mjs <iosScreenshotsDir> <iconPath> <outDir> [androidScreenshotsDir]
 import { writeFileSync, mkdirSync, mkdtempSync } from "node:fs";
 import { color } from "../../../packages/core/src/design/tokens.ts";
 import { tmpdir } from "node:os";
@@ -7,7 +7,8 @@ import { spawnSync } from "node:child_process";
 import { pathToFileURL } from "node:url";
 import { join, resolve } from "node:path";
 
-const [SHOTS, ICON, OUT] = process.argv.slice(2).map((p) => resolve(p));
+const [SHOTS, ICON, OUT, ANDROID_SHOTS = resolve(SHOTS, "..", "android", "screenshots")] =
+  process.argv.slice(2).map((path) => resolve(path));
 const WORK = resolve(OUT, "..", "html");
 mkdirSync(OUT, { recursive: true });
 mkdirSync(WORK, { recursive: true });
@@ -27,7 +28,7 @@ const SIZES = [
 
 for (const [name, W, H, SCALE, platform = "ios"] of SIZES) {
   const android = platform === "android";
-  const shots = android ? resolve(SHOTS, "..", "android", "screenshots") : SHOTS;
+  const shots = android ? ANDROID_SHOTS : SHOTS;
   const pw = Math.round(Math.min(0.52 * H, 0.3 * W));            // phone width
   const p2 = Math.round(W - pw * 1.05);       // back-right phone
   const p1 = Math.round(p2 - pw * 0.62);      // front-left phone
@@ -57,7 +58,7 @@ p{margin-top:${Math.round(H * 0.035)}px;font-size:${Math.round(h1 * 0.38)}px;lin
 </style>
 <div class="left"><div class="brand"><img src="${pathToFileURL(ICON).href}"><span>Heightmaxxing AI</span></div>
 <h1>Predict your child's adult height</h1>
-<p>Machine learning, growth curves and percentiles, from a single measurement.</p></div>
+<p>See a projected growth curve through age 20 and compare height percentiles.</p></div>
 <div class="phone p1"><img src="${pathToFileURL(join(shots, "02-results.png")).href}"></div>
 <div class="phone p2"><img src="${pathToFileURL(join(shots, "03-results-more.png")).href}"></div>`);
 
