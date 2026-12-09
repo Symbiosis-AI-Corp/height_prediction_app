@@ -4,7 +4,7 @@ import { SUPPORT_EMAIL } from "@notch/core";
 import { useTranslations } from "@/lib/i18n/context";
 
 /** Bumped whenever the legal copy in the dictionaries materially changes. */
-const LAST_UPDATED = "2026-09-30";
+const LAST_UPDATED = "2026-12-08";
 
 /**
  * Renders the privacy policy or the terms of use from the locale dictionaries,

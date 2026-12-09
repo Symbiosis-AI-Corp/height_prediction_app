@@ -18,6 +18,7 @@ export async function GET(_request: Request, context: RouteContext) {
       .select("*")
       .eq("id", id)
       .eq("userId", user.id)
+      .not("predHeightCm", "is", null)
       .maybeSingle();
 
     if (error) throw new Error(error.message);
@@ -70,6 +71,7 @@ export async function DELETE(_request: Request, context: RouteContext) {
       .delete()
       .eq("id", id)
       .eq("userId", user.id)
+      .not("predHeightCm", "is", null)
       .select("id");
 
     if (error) throw new Error(error.message);

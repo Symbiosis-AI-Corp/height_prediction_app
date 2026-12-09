@@ -277,6 +277,28 @@ const en = {
       `${count} ${count === 1 ? "measurement" : "measurements"} from saved predictions. The dashed lines run to the latest prediction.`,
   },
 
+  measurements: {
+    title: "Height measurements",
+    child: "Child",
+    empty: "No height measurements logged for this child yet.",
+    addChild: "Add a child profile to log measurements.",
+    date: "Measurement date",
+    time: "Time of day (optional)",
+    setting: "Measured at (optional)",
+    unknown: "Not specified",
+    times: { morning: "Morning", afternoon: "Afternoon", evening: "Evening" },
+    settings: { home: "Home", clinic: "Doctor’s office", other: "Other" },
+    save: "Log measurement",
+    predict: "Predict from this measurement",
+    predictionSource: (date: string) => `Using height measured on ${date}. Enter the child’s weight from around that date.`,
+    predictionSourceFailed: "Couldn’t open this measurement. Go back to History and try again.",
+    invalid: "Enter a valid height and a measurement date between birth and today.",
+    failed: "Couldn’t update measurements. Try again.",
+    loadFailed: "Couldn’t load measurements. Try again.",
+    retry: "Try again",
+    confirmDelete: "Delete this height measurement?",
+  },
+
   history: {
     title: "My predictions",
     chartSubject: "Child or individual prediction",
@@ -452,6 +474,7 @@ const en = {
           paragraphs: [
             "An account holds your email address, managed by our sign-in provider. Signing up is optional — predictions work without one.",
             "To make and save predictions you may enter: a child's name, sex, date of birth or age, height and weight measurements, and optionally their ethnicity; and the parents' heights and optionally weights. Predictions generated from these inputs are saved to your account alongside them.",
+            "If you log a height in History, we save the height, measurement date, and any time of day or measurement setting you enter with the child's profile.",
           ],
         },
         {
@@ -906,6 +929,28 @@ const zhCN: Dictionary = {
       `共 ${count} 次测量，来自已保存的预测。虚线延伸至最近一次预测。`,
   },
 
+  measurements: {
+    title: "身高测量记录",
+    child: "孩子",
+    empty: "还没有为这个孩子记录身高。",
+    addChild: "请先添加孩子档案，再记录身高。",
+    date: "测量日期",
+    time: "测量时段（选填）",
+    setting: "测量地点（选填）",
+    unknown: "未填写",
+    times: { morning: "上午", afternoon: "下午", evening: "晚上" },
+    settings: { home: "家中", clinic: "诊所", other: "其他" },
+    save: "记录身高",
+    predict: "用这条测量记录预测",
+    predictionSource: (date: string) => `正在使用 ${date} 测量的身高。请输入孩子在该日期前后的体重。`,
+    predictionSourceFailed: "无法打开这条测量记录。请返回历史记录重试。",
+    invalid: "请输入有效身高，并选择从出生到今天之间的测量日期。",
+    failed: "无法更新测量记录，请重试。",
+    loadFailed: "无法加载测量记录，请重试。",
+    retry: "重试",
+    confirmDelete: "删除这条身高测量记录？",
+  },
+
   history: {
     title: "我的预测记录",
     chartSubject: "儿童档案或单次预测",
@@ -1043,6 +1088,7 @@ const zhCN: Dictionary = {
           paragraphs: [
             "账户保存您的电子邮箱地址，由我们的登录服务商管理。注册是可选的——不注册也可以使用预测功能。",
             "进行并保存预测时，您可能输入：孩子的姓名、性别、出生日期或年龄、身高体重测量值，以及可选的族裔信息；还有父母的身高和可选的体重。由这些输入生成的预测结果会与输入一起保存到您的账户。",
+            "如果您在历史记录中记录身高，我们会将身高、测量日期以及您选填的测量时段和地点保存在孩子的档案中。",
           ],
         },
         {

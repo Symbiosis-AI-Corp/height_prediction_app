@@ -94,18 +94,23 @@ model Prediction {
   childId         String?
   child           Child?   @relation(fields: [childId], references: [id], onDelete: SetNull)
 
+  kind            String   @default("prediction")
+  measuredOn      DateTime? @db.Date
+  timeOfDay       String?
+  setting         String?
+
   sex             Int
   heightCm        Float
-  weightKg        Float
+  weightKg        Float?
   currentAgeYears Float
-  targetAgeYears  Float
+  targetAgeYears  Float?
   motherHeightCm  Float?
   fatherHeightCm  Float?
 
-  predHeightCm    Float
-  predWeightKg    Float
-  predBmi         Float
-  modelVersion    String
+  predHeightCm    Float?
+  predWeightKg    Float?
+  predBmi         Float?
+  modelVersion    String?
 
   llmPredHeightCm       Float?
   llmReasoning          String?
@@ -123,4 +128,5 @@ model Prediction {
 
   @@index([userId, createdAt(sort: Desc)])
   @@index([childId])
+  @@index([childId, kind, measuredOn(sort: Desc)])
 }

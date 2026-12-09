@@ -560,11 +560,16 @@ Merges former history polish leftovers, compliance, and family-sharing ideas.
 - [ ] Add Google and Sign in with Apple together on iOS after the email-only launch.
 - [ ] Export child / history data (CSV)
 - [x] Prediction comparison across visits (“predicted adult height updated from … to …”)
+- [x] Let families log height measurements for free in History, independently of predictions. Record the actual measurement date separately from the save date. Offer optional time of day (morning, afternoon, evening) and setting (home, doctor’s office, other).
+- [x] Let families start a prediction from a logged measurement in History. Prefill the child, height, and age at measurement, and ask for weight from around the measurement date.
+- [ ] Apply the shared `Prediction` schema update in `apps/web/supabase/setup.sql` before deploying the History update. Verify saving and deleting measurement-only records in release builds.
 - [ ] Add prediction API reliability monitoring and alerts.
 - [ ] Optional family sharing / pediatrician read-only link (see §10 v2)
 
 ### Later — In-app purchases and paywalls
 
+- [ ] Build a paid growth-rate report from dated, observed measurements. Show the measurements, elapsed time, height change, and estimated growth in cm/year. Validate age- and sex-appropriate velocity references, supported intervals, and limitations around puberty with a pediatric clinician before labeling a rate as typical.
+- [ ] Flag short intervals and differences in measurement time or setting. Encourage repeat measurements around the same time of day with consistent technique, and avoid applying a fixed height correction. Show when the record is insufficient for comparison. Keep basic interpretation and guidance on discussing concerns with a clinician free.
 - [ ] Define the paid tier and decide which benefits to offer, such as an ad-free experience or additional AI features.
 - [ ] Create App Store and Google Play subscription products, configure RevenueCat offerings and entitlements, and restore the in-app paywall.
 - [ ] Enforce paid access on the server for gated features. Test purchase, restore, expiration, and cancellation on both platforms.

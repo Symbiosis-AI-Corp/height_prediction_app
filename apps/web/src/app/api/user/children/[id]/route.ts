@@ -4,27 +4,9 @@ import { requireDbUser } from "@/lib/auth";
 import { toChildProfile, type ChildRow } from "@notch/core";
 import { sanitizeEthnicities } from "@notch/core";
 import { getSupabase } from "@/lib/supabase";
+import { getOwnedChild } from "@/lib/owned-child";
 
 type RouteContext = { params: Promise<{ id: string }> };
-
-/**
- * Returns the child only if it belongs to this user and is not soft-deleted.
- * Every handler goes through this so an id from another account can never be
- * read or mutated.
- */
-async function getOwnedChild(userId: string, id: string): Promise<ChildRow | null> {
-  const { data, error } = await getSupabase()
-    .from("Child")
-    .select("*")
-    .eq("id", id)
-    .eq("userId", userId)
-    .is("deletedAt", null)
-    .maybeSingle();
-
-  if (error) throw new Error(error.message);
-
-  return data as ChildRow | null;
-}
 
 export async function GET(_request: Request, context: RouteContext) {
   const { user, errorResponse } = await requireDbUser();

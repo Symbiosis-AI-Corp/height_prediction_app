@@ -9,13 +9,14 @@ export type PredictionSession = {
   llmResult?: LlmPredictResponse | null;
   llmError?: string | null;
   childId?: string | null;
+  measurementId?: string;
   requestId?: string;
   pending?: "save" | "preview";
   savedToAccount?: boolean;
 };
 
 export function startPredictionSession(
-  session: Pick<PredictionSession, "inputs" | "result" | "childId">,
+  session: Pick<PredictionSession, "inputs" | "result" | "childId" | "measurementId">,
   pending: NonNullable<PredictionSession["pending"]> = "save",
 ): PredictionSession {
   const next = { ...session, requestId: `${Date.now()}-${Math.random()}`, pending };

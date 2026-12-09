@@ -20,7 +20,7 @@ import {
   todayIsoDate,
   type AgeYearsMonths,
 } from "@notch/core";
-import { fetchChildren, updateChild, type ChildProfile } from "@notch/core";
+import { fetchChildren, fetchMeasurement, formatMeasurementDate, updateChild, type ChildMeasurement, type ChildProfile } from "@notch/core";
 import {
   fetchParentDefaults,
   isParentDefaultsEmpty,
@@ -142,6 +142,35 @@ function applyResolvedParents(
 }
 
 export function PredictionForm() {
+  const params = useSearchParams();
+  const childId = params.get("child");
+  const measurementId = params.get("measurement");
+  return measurementId ? (
+    <MeasurementPredictionForm key={`${childId}:${measurementId}`} childId={childId} id={measurementId} />
+  ) : <PredictionFormFields />;
+}
+
+function MeasurementPredictionForm({ childId, id }: { childId: string | null; id: string }) {
+  const { t } = useI18n();
+  const [measurement, setMeasurement] = useState<ChildMeasurement | null>(null);
+  const [failed, setFailed] = useState(!childId);
+
+  useEffect(() => {
+    if (!childId) return;
+    let active = true;
+    fetchMeasurement(childId, id).then(row => { if (active) setMeasurement(row); })
+      .catch(() => { if (active) setFailed(true); });
+    return () => { active = false; };
+  }, [childId, id]);
+
+  if (failed) return <div className="space-y-3">
+    <p role="alert">{t.measurements.predictionSourceFailed}</p>
+    <Link className="text-primary-700 underline" href="/history">{t.history.title}</Link>
+  </div>;
+  return measurement ? <PredictionFormFields measurement={measurement} /> : <p>{t.common.loading}</p>;
+}
+
+function PredictionFormFields({ measurement }: { measurement?: ChildMeasurement }) {
   const searchParams = useSearchParams();
   const { locale, t } = useI18n();
   const localeEthnicities = getLocalePredictionEthnicities(locale);
@@ -149,8 +178,9 @@ export function PredictionForm() {
 
   const appliedChildIdRef = useRef<string | null>(null);
   const [children, setChildren] = useState<ChildProfile[]>([]);
+  const [profilesLoaded, setProfilesLoaded] = useState(false);
   const [selectedChildId, setSelectedChildId] = useState(
-    () => searchParams.get("child") ?? "",
+    () => measurement?.childId ?? searchParams.get("child") ?? "",
   );
 
   const [sex, setSex] = useState(() =>
@@ -167,10 +197,10 @@ export function PredictionForm() {
   const [ageMode, setAgeMode] = useState<AgeMode>("years-months");
   const [dateOfBirth, setDateOfBirth] = useState("");
   const [heightCm, setHeightCm] = useState(() =>
-    readNumber(searchParams, "height_cm", DEFAULTS.height_cm),
+    measurement?.heightCm ?? readNumber(searchParams, "height_cm", DEFAULTS.height_cm),
   );
   const [weightKg, setWeightKg] = useState(() =>
-    readNumber(searchParams, "weight_kg", DEFAULTS.weight_kg),
+    measurement ? 0 : readNumber(searchParams, "weight_kg", DEFAULTS.weight_kg),
   );
   const [motherHeight, setMotherHeight] = useState(() => {
     const value = readOptionalNumber(searchParams, "mother_height_cm");
@@ -200,6 +230,9 @@ export function PredictionForm() {
     [children, selectedChildId],
   );
   const profileLocked = selectedChild !== null;
+  const measurementAge = measurement && selectedChild
+    ? ageBreakdownFromDateOfBirth(selectedChild.dateOfBirth, measurement.measuredOn)
+    : null;
 
   const usingAccountDefaults =
     parentDefaults !== null && !isParentDefaultsEmpty(parentDefaults);
@@ -213,10 +246,12 @@ export function PredictionForm() {
    */
   const currentAge = useMemo(
     () =>
-      dobIsUsable
+      measurementAge
+        ? ageYearsFromYearsMonths(measurementAge)
+        : dobIsUsable
         ? ageYearsFromDateOfBirth(dateOfBirth)
         : ageYearsFromYearsMonths(age),
-    [dobIsUsable, dateOfBirth, age],
+    [measurementAge, dobIsUsable, dateOfBirth, age],
   );
 
   // Recomputed per render rather than memoised: it only has to be right at the
@@ -231,7 +266,8 @@ export function PredictionForm() {
   useEffect(() => {
     fetchChildren()
       .then(setChildren)
-      .catch(() => {});
+      .catch(() => {})
+      .finally(() => setProfilesLoaded(true));
   }, []);
 
   // Returns empty defaults rather than throwing when signed out, so a guest
@@ -318,6 +354,7 @@ export function PredictionForm() {
 
   async function handleSubmit(e: React.SubmitEvent<HTMLFormElement>) {
     e.preventDefault();
+    if (measurement && !selectedChild) return;
     setLoading(true);
     setError(null);
 
@@ -441,6 +478,7 @@ export function PredictionForm() {
         inputs,
         result,
         childId: selectedChildId || null,
+        measurementId: measurement?.id,
       });
 
       window.location.assign(`/results?${inputsToSearchParams(inputs)}`);
@@ -484,7 +522,7 @@ export function PredictionForm() {
       </PredictionIntro>
 
       <form onSubmit={handleSubmit} className="flex min-w-0 flex-col gap-4">
-        <SignedIn>
+        {!measurement && <SignedIn>
           <Section
             title={t.form.childProfileLegend}
             description={
@@ -519,7 +557,7 @@ export function PredictionForm() {
               )}
             </Field>
           </Section>
-        </SignedIn>
+        </SignedIn>}
 
         <Section title={t.form.aboutYourChild}>
           <div className="flex flex-col gap-4">
@@ -536,10 +574,8 @@ export function PredictionForm() {
                   {t.form.bornAndAge(
                     formatDateOfBirth(selectedChild.dateOfBirth, locale),
                     t.common.ageYearsMonths(
-                      ageBreakdownFromDateOfBirth(selectedChild.dateOfBirth)
-                        .years,
-                      ageBreakdownFromDateOfBirth(selectedChild.dateOfBirth)
-                        .months,
+                      (measurementAge ?? ageBreakdownFromDateOfBirth(selectedChild.dateOfBirth)).years,
+                      (measurementAge ?? ageBreakdownFromDateOfBirth(selectedChild.dateOfBirth)).months,
                     ),
                   )}
                 </span>
@@ -673,7 +709,10 @@ export function PredictionForm() {
 
         <Section title={t.form.currentMeasurements}>
           <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
-            <HeightField
+            {measurement ? <div className="space-y-1">
+              <p className="text-sm font-medium">{t.units.heightGroupLabel}</p>
+              <p>{formatHeight(measurement.heightCm, units, t)}</p>
+            </div> : <HeightField
               valueCm={String(heightCm)}
               onChangeCm={(cm) => setHeightCm(Number(cm))}
               units={units}
@@ -681,9 +720,9 @@ export function PredictionForm() {
               metricLabel={t.units.heightLabel}
               groupLabel={t.units.heightGroupLabel}
               required
-            />
+            />}
             <WeightField
-              valueKg={String(weightKg)}
+              valueKg={measurement && !weightKg ? "" : String(weightKg)}
               onChangeKg={(kg) => setWeightKg(Number(kg))}
               units={units}
               t={t}
@@ -691,12 +730,18 @@ export function PredictionForm() {
               required
             />
           </div>
+          {measurement && <p className="text-sm text-text-secondary">
+            {t.measurements.predictionSource(formatMeasurementDate(measurement.measuredOn, locale))}
+          </p>}
+          {measurement && profilesLoaded && !selectedChild && (
+            <p role="alert" className="text-sm text-danger-700">{t.measurements.predictionSourceFailed}</p>
+          )}
           <div className="flex items-baseline gap-2 border-t border-border pt-3">
             <span className="text-xs font-medium tracking-wide text-text-secondary uppercase">
               {t.form.bmi}
             </span>
             <span className="text-lg font-semibold tabular-nums text-text-primary">
-              {bmi.toFixed(1)}
+              {measurement && !weightKg ? "—" : bmi.toFixed(1)}
             </span>
           </div>
         </Section>
@@ -816,7 +861,7 @@ export function PredictionForm() {
         )}
 
         <div className="flex flex-col gap-3 pt-2">
-          <Button type="submit" size="lg" fullWidth disabled={loading}>
+          <Button type="submit" size="lg" fullWidth disabled={loading || Boolean(measurement && !selectedChild)}>
             {loading ? t.form.calculating : t.form.submit}
           </Button>
           <p className="text-center text-xs text-text-muted">

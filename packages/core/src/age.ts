@@ -44,7 +44,7 @@ function toCalendarDate(value: Date | string): CalendarDate {
  */
 export function ageBreakdownFromDateOfBirth(
   dateOfBirth: Date | string,
-  asOf: Date = new Date(),
+  asOf: Date | string = new Date(),
 ): AgeYearsMonths {
   const born = toCalendarDate(dateOfBirth);
   const today = toCalendarDate(asOf);
@@ -112,7 +112,7 @@ export function ageBreakdownFromYears(years: number): AgeYearsMonths {
  */
 export function ageYearsFromDateOfBirth(
   dateOfBirth: Date | string,
-  asOf: Date = new Date(),
+  asOf: Date | string = new Date(),
 ): number {
   return ageYearsFromYearsMonths(ageBreakdownFromDateOfBirth(dateOfBirth, asOf));
 }

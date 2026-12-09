@@ -15,6 +15,7 @@ import {
 } from "@notch/core";
 
 import { useI18n } from "@/components/i18n";
+import { MeasurementHistory } from "@/components/MeasurementHistory";
 import { RequireAuth } from "@/components/RequireAuth";
 import { useUnits } from "@/components/units";
 import { Button, Card, EmptyState, Field, GrowthChart, LoadingBlock, Select, fontSize, theme } from "@/components/ui";
@@ -86,8 +87,11 @@ function History() {
         styles.page,
         { paddingTop: theme.space[5], paddingBottom: theme.space[5] + insets.bottom },
       ]}
+      keyboardShouldPersistTaps="handled"
     >
       <Text style={styles.subtitle}>{t.history.subtitle}</Text>
+
+      <MeasurementHistory />
 
       {loading ? <LoadingBlock rows={3} /> : null}
 

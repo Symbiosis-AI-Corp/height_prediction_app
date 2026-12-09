@@ -15,6 +15,7 @@ import { useI18n } from "@/lib/i18n/context";
 import { useUnits } from "@/lib/units/context";
 import { displayError } from "@notch/core";
 import { Card, Field, GrowthChart, Select } from "@/components/ui";
+import { MeasurementHistory } from "@/components/MeasurementHistory";
 
 export function HistoryPageClient() {
   const router = useRouter();
@@ -41,14 +42,6 @@ export function HistoryPageClient() {
     setPredictions((prev) => prev.filter((p) => p.id !== id));
   }
 
-  if (loading) {
-    return <p className="text-sm text-text-secondary">{t.history.loading}</p>;
-  }
-
-  if (error) {
-    return <p className="text-sm text-danger-700">{error}</p>;
-  }
-
   const groups = groupGrowthHistory(predictions);
   const groupKey = groups.has(chartGroup) ? chartGroup : groups.keys().next().value;
   const group = groupKey ? groups.get(groupKey) : undefined;
@@ -66,6 +59,10 @@ export function HistoryPageClient() {
         </h1>
         <p className="text-sm text-text-secondary">{t.history.subtitle}</p>
       </header>
+
+      <MeasurementHistory />
+      {loading && <p className="text-sm text-text-secondary">{t.history.loading}</p>}
+      {error && <p className="text-sm text-danger-700">{error}</p>}
 
       {growth && group && forecast && (
         <Card>
@@ -111,7 +108,7 @@ export function HistoryPageClient() {
         </Card>
       )}
 
-      {predictions.length === 0 ? (
+      {!loading && !error && predictions.length === 0 ? (
         <div className="rounded-lg border border-border bg-surface p-6 text-center">
           <p className="text-sm text-text-secondary">{t.history.empty}</p>
           <Link

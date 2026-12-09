@@ -204,4 +204,37 @@ GRANT ALL ON TABLE "User", "Child", "Prediction", "GuestPrediction" TO service_r
 -- the schema cache") until its cache happens to refresh on its own.
 -- ---------------------------------------------------------------------------
 
+BEGIN;
+
+-- Existing rows and inserts without an explicit kind remain predictions.
+ALTER TABLE "Prediction"
+    ADD COLUMN IF NOT EXISTS "kind" TEXT NOT NULL DEFAULT 'prediction',
+    ADD COLUMN IF NOT EXISTS "measuredOn" DATE,
+    ADD COLUMN IF NOT EXISTS "timeOfDay" TEXT CHECK ("timeOfDay" IN ('morning', 'afternoon', 'evening')),
+    ADD COLUMN IF NOT EXISTS "setting" TEXT CHECK ("setting" IN ('home', 'clinic', 'other')),
+    ALTER COLUMN "weightKg" DROP NOT NULL,
+    ALTER COLUMN "targetAgeYears" DROP NOT NULL,
+    ALTER COLUMN "predHeightCm" DROP NOT NULL,
+    ALTER COLUMN "predWeightKg" DROP NOT NULL,
+    ALTER COLUMN "predBmi" DROP NOT NULL,
+    ALTER COLUMN "modelVersion" DROP NOT NULL;
+
+DO $$ BEGIN
+    IF NOT EXISTS (SELECT 1 FROM pg_constraint WHERE conrelid = '"Prediction"'::regclass AND conname = 'Prediction_kind_fields_check') THEN
+        ALTER TABLE "Prediction" ADD CONSTRAINT "Prediction_kind_fields_check" CHECK (
+            ("kind" = 'prediction' AND "weightKg" IS NOT NULL AND "targetAgeYears" IS NOT NULL
+                AND "predHeightCm" IS NOT NULL AND "predWeightKg" IS NOT NULL
+                AND "predBmi" IS NOT NULL AND "modelVersion" IS NOT NULL)
+            OR
+            ("kind" = 'measurement' AND "measuredOn" IS NOT NULL AND "heightCm" BETWEEN 40 AND 220
+                AND "weightKg" IS NULL AND "targetAgeYears" IS NULL AND "predHeightCm" IS NULL
+                AND "predWeightKg" IS NULL AND "predBmi" IS NULL AND "modelVersion" IS NULL)
+        );
+    END IF;
+END $$;
+
+CREATE INDEX IF NOT EXISTS "Prediction_childId_kind_measuredOn_idx"
+    ON "Prediction"("childId", "kind", "measuredOn" DESC);
+
 NOTIFY pgrst, 'reload schema';
+COMMIT;

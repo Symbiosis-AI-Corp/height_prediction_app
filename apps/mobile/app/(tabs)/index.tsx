@@ -1,9 +1,10 @@
 import { useAuth } from "@clerk/clerk-expo";
 import { Link, useIsFocused, useLocalSearchParams } from "expo-router";
+import { useEffect, useState } from "react";
 import { ScrollView, StyleSheet, Text } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 
-import type { PredictRequest } from "@notch/core";
+import { fetchMeasurement, type ChildMeasurement, type PredictRequest } from "@notch/core";
 
 import { AdsBanner } from "@/components/AdsBanner";
 import { useTranslations } from "@/components/i18n";
@@ -22,6 +23,8 @@ export default function PredictScreen() {
 
   const isFocused = useIsFocused();
   const params = useLocalSearchParams();
+  const measurementId = first(params.measurement);
+  const childId = first(params.child);
   const showBanner = isFocused && Object.keys(params).length === 0;
   const initial: Partial<Record<keyof PredictRequest, string>> = {
     sex: first(params.sex),
@@ -68,9 +71,34 @@ export default function PredictScreen() {
 
       {showBanner ? <AdsBanner /> : null}
 
-      <PredictionForm initial={initial} initialChildId={first(params.child)} />
+      {measurementId ? (
+        <MeasurementPredictionForm key={`${childId}:${measurementId}`} childId={childId} id={measurementId} />
+      ) : <PredictionForm initial={initial} initialChildId={childId} />}
     </ScrollView>
   );
+}
+
+function MeasurementPredictionForm({ childId, id }: { childId?: string; id: string }) {
+  const t = useTranslations();
+  const { isLoaded, isSignedIn } = useAuth();
+  const [measurement, setMeasurement] = useState<ChildMeasurement | null>(null);
+  const [failed, setFailed] = useState(false);
+
+  useEffect(() => {
+    if (!childId || !isLoaded || !isSignedIn) return;
+    let active = true;
+    fetchMeasurement(childId, id).then(row => { if (active) setMeasurement(row); })
+      .catch(() => { if (active) setFailed(true); });
+    return () => { active = false; };
+  }, [childId, id, isLoaded, isSignedIn]);
+
+  if (!childId || failed || (isLoaded && !isSignedIn)) return (
+    <Card tone="muted">
+      <Text accessibilityRole="alert">{t.measurements.predictionSourceFailed}</Text>
+      <Link href="/history" style={styles.guestLink}>{t.history.title}</Link>
+    </Card>
+  );
+  return measurement ? <PredictionForm measurement={measurement} /> : <Text>{t.common.loading}</Text>;
 }
 
 const styles = StyleSheet.create({

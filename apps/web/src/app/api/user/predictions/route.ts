@@ -2,7 +2,7 @@ import { NextResponse } from "next/server";
 
 import type { PredictionSession } from "@notch/core";
 import { requireDbUser } from "@/lib/auth";
-import { toIsoString } from "@notch/core";
+import { ageYearsFromDateOfBirth, toIsoString } from "@notch/core";
 import { getSupabase } from "@/lib/supabase";
 
 type PredictionRow = {
@@ -50,6 +50,7 @@ export async function GET() {
       .from("Prediction")
       .select(SUMMARY_SELECT)
       .eq("userId", user.id)
+      .not("predHeightCm", "is", null)
       .order("createdAt", { ascending: false })
       .limit(50);
 
@@ -72,15 +73,19 @@ export async function POST(request: Request) {
   if (errorResponse) return errorResponse;
 
   const body = (await request.json()) as PredictionSession;
-  const { inputs, result, llmResult, childId } = body;
+  const { inputs, result, llmResult, childId, measurementId } = body;
 
   try {
     const supabase = getSupabase();
 
+    let measurementContext = {};
+    if (measurementId && !childId) {
+      return NextResponse.json({ error: "Child is required for a saved measurement" }, { status: 400 });
+    }
     if (childId) {
       const { data: child, error: childError } = await supabase
         .from("Child")
-        .select("id")
+        .select("id,dateOfBirth,sex")
         .eq("id", childId)
         .eq("userId", user.id)
         .is("deletedAt", null)
@@ -90,11 +95,25 @@ export async function POST(request: Request) {
       if (!child) {
         return NextResponse.json({ error: "Child not found" }, { status: 400 });
       }
+      if (measurementId) {
+        const { data: measurement, error } = await supabase.from("Prediction")
+          .select("heightCm,measuredOn,timeOfDay,setting")
+          .eq("id", measurementId).eq("childId", childId).eq("userId", user.id)
+          .eq("kind", "measurement").maybeSingle();
+        if (error) throw new Error(error.message);
+        if (!measurement || measurement.heightCm !== inputs.height_cm || child.sex !== inputs.sex ||
+            ageYearsFromDateOfBirth(child.dateOfBirth, measurement.measuredOn) !== inputs.current_age_years) {
+          return NextResponse.json({ error: "Saved measurement no longer matches the prediction" }, { status: 409 });
+        }
+        const { measuredOn, timeOfDay, setting } = measurement;
+        measurementContext = { measuredOn, timeOfDay, setting };
+      }
     }
 
     const { data, error } = await supabase
       .from("Prediction")
       .insert({
+        ...measurementContext,
         userId: user.id,
         childId: childId ?? null,
         sex: inputs.sex,

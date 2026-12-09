@@ -19,6 +19,7 @@ import {
   displayPredictionError,
   fetchChildren,
   formatHeight,
+  formatMeasurementDate,
   formatWeight,
   fetchParentDefaults,
   formatDateOfBirth,
@@ -30,6 +31,7 @@ import {
   startPredictionSession,
   updateChild,
   type ChildProfile,
+  type ChildMeasurement,
   type Dictionary,
   type EthnicityValue,
   type ParentDefaults,
@@ -197,9 +199,10 @@ type PredictionFormProps = {
    *  Mirrors the web, which reads the same keys off the query string. */
   initial?: Partial<Record<keyof PredictRequest, string>>;
   initialChildId?: string;
+  measurement?: ChildMeasurement;
 };
 
-export function PredictionForm({ initial, initialChildId }: PredictionFormProps) {
+export function PredictionForm({ initial, initialChildId, measurement }: PredictionFormProps) {
   const router = useRouter();
   const { locale, t } = useI18n();
   const localeEthnicities = getLocalePredictionEthnicities(locale);
@@ -209,7 +212,7 @@ export function PredictionForm({ initial, initialChildId }: PredictionFormProps)
   const [children, setChildren] = useState<ChildProfile[]>([]);
   const [profilesStatus, setProfilesStatus] = useState<"loading" | "ready" | "error">("loading");
   const [profilesAttempt, setProfilesAttempt] = useState(0);
-  const [selectedChildId, setSelectedChildId] = useState(initialChildId ?? "");
+  const [selectedChildId, setSelectedChildId] = useState(measurement?.childId ?? initialChildId ?? "");
   const [ageMode, setAgeMode] = useState<AgeMode>("years-months");
   const [dob, setDob] = useState<DobParts>(() => defaultDob());
   const [ethnicities, setEthnicities] = useState<string[]>([]);
@@ -227,8 +230,8 @@ export function PredictionForm({ initial, initialChildId }: PredictionFormProps)
     ageMonths: initial?.current_age_years
       ? String(ageBreakdownFromYears(Number(initial.current_age_years)).months)
       : DEFAULTS.age_months,
-    heightCm: initial?.height_cm ?? DEFAULTS.height_cm,
-    weightKg: initial?.weight_kg ?? DEFAULTS.weight_kg,
+    heightCm: measurement ? String(measurement.heightCm) : initial?.height_cm ?? DEFAULTS.height_cm,
+    weightKg: measurement ? "" : initial?.weight_kg ?? DEFAULTS.weight_kg,
     motherHeight: initial?.mother_height_cm ?? "",
     fatherHeight: initial?.father_height_cm ?? "",
     motherWeight: initial?.mother_weight_kg ?? "",
@@ -341,7 +344,7 @@ export function PredictionForm({ initial, initialChildId }: PredictionFormProps)
    * outranks both — so there is no second copy to keep in step.
    */
   const currentAge = profileLocked && selectedChild
-    ? ageYearsFromDateOfBirth(selectedChild.dateOfBirth)
+    ? ageYearsFromDateOfBirth(selectedChild.dateOfBirth, measurement?.measuredOn)
     : dobIsUsable
       ? ageYearsFromDateOfBirth(dobIso)
       : ageYearsFromYearsMonths({
@@ -373,6 +376,11 @@ export function PredictionForm({ initial, initialChildId }: PredictionFormProps)
   }
 
   async function handleSubmit() {
+    if (measurement && !selectedChild) return;
+    if (measurement && currentAge > MAX_MODEL_CURRENT_AGE) {
+      setError(t.form.ageTooOld(MAX_MODEL_CURRENT_AGE));
+      return;
+    }
     const problem = validate(
       values,
       { mode: ageMode, dobIso, currentAge },
@@ -436,6 +444,7 @@ export function PredictionForm({ initial, initialChildId }: PredictionFormProps)
         inputs,
         result,
         childId: selectedChild?.id ?? null,
+        measurementId: measurement?.id,
       });
 
       // No params: the session store carries the whole result across, which the
@@ -456,7 +465,7 @@ export function PredictionForm({ initial, initialChildId }: PredictionFormProps)
   return (
     <>
       <Section title={t.form.aboutYourChild}>
-        {isSignedIn && children.length > 0 ? (
+        {isSignedIn && children.length > 0 && !measurement ? (
           <Field label={t.form.selectChild}>
             {() => (
               <Select
@@ -495,8 +504,8 @@ export function PredictionForm({ initial, initialChildId }: PredictionFormProps)
               {t.form.bornAndAge(
                 formatDateOfBirth(selectedChild.dateOfBirth, locale),
                 t.common.ageYearsMonths(
-                  ageBreakdownFromDateOfBirth(selectedChild.dateOfBirth).years,
-                  ageBreakdownFromDateOfBirth(selectedChild.dateOfBirth).months,
+                  ageBreakdownFromDateOfBirth(selectedChild.dateOfBirth, measurement?.measuredOn).years,
+                  ageBreakdownFromDateOfBirth(selectedChild.dateOfBirth, measurement?.measuredOn).months,
                 ),
               )}
             </Text>
@@ -596,14 +605,19 @@ export function PredictionForm({ initial, initialChildId }: PredictionFormProps)
       </Section>
 
       <Section title={t.form.currentMeasurements}>
-        <HeightField
+        {measurement ? <Text style={styles.muted}>
+          {t.measurements.predictionSource(formatMeasurementDate(measurement.measuredOn, locale))}
+        </Text> : null}
+        {measurement ? <Text style={styles.muted}>
+          {t.units.heightGroupLabel} · {formatHeight(measurement.heightCm, units, t)}
+        </Text> : <HeightField
           valueCm={values.heightCm}
           onChangeCm={set("heightCm")}
           units={units}
           t={t}
           metricLabel={t.units.heightLabel}
           groupLabel={t.units.heightGroupLabel}
-        />
+        />}
         <WeightField
           valueKg={values.weightKg}
           onChangeKg={set("weightKg")}
@@ -709,7 +723,7 @@ export function PredictionForm({ initial, initialChildId }: PredictionFormProps)
         </Card>
       ) : null}
 
-      <Button size="lg" fullWidth loading={loading} onPress={handleSubmit}>
+      <Button size="lg" fullWidth loading={loading} disabled={Boolean(measurement && !selectedChild)} onPress={handleSubmit}>
         {loading ? t.form.calculating : t.form.submit}
       </Button>
 
