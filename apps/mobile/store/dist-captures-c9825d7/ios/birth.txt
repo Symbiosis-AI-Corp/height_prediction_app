@@ -1,0 +1,57 @@
+Heightmaxxing AI
+Sign in
+My baby's adult height
+Estimate how tall a newborn — or a baby not yet born — is likely to be as an adult, from the parents' heights.
+About the baby
+Boys and girls differ by about 13 cm as adults, so this is needed.
+Is the baby born?
+Born
+Not yet born
+Sex
+Male
+Female
+Without the baby there is nothing to measure, so the estimate rests entirely on the parents.
+Parents
+Both heights are required — they are what this estimate is built from.
+Mother's height (cm)
+Father's height (cm)
+Ethnicity (optional)
+Select all that apply. Used only to add context to the explanation — the estimate itself comes from the parents' heights.
+East Asian
+South Asian
+Black / African
+Hispanic / Latino
+Middle Eastern / North African
+White / European
+Indigenous
+Mixed / Other
+Estimate adult height
+MID-PARENTAL HEIGHT (TANNER)
+PREDICTED ADULT HEIGHT
+179.0
+cm
+80% likely range
+173.2 cm – 184.8 cm
+The parents' heights averaged, then adjusted for sex. It is the method a pediatrician uses for this question, and adult height is roughly 80% heritable — but it describes a range of outcomes, not a destiny.
+No growth curve yet — that needs measurements taken over time. Come back once the baby has been measured.
+COMPARED WITH OTHERS
+As an adult
+Average
+62nd percentile
+Taller than about 62 in 100 adult men
+Typical: 167.7 cm – 186.0 cm
+Adult height is compared with the CDC reference for 20-year-olds of the same sex.
+WHAT THIS MEANS
+This estimate is based on the parents’ heights: mother 165 cm and father 180 cm. At 179.0 cm, it falls within the broad middle range for adult men; this is a range of likely outcomes, not a fixed prediction, and no birth-size comparison is possible because no birth measurements were provided.
+Model: gpt-6-luna
+For informational purposes only. Not medical advice.
+◎
+Predict
+✦
+Birth
+☰
+Children
+◷
+History
+☺
+Account

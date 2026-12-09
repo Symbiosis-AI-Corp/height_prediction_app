@@ -115,6 +115,7 @@ function History() {
             <Field label={t.history.chartSubject}>
               {() => (
                 <Select
+                  presentation="inline"
                   accessibilityLabel={t.history.chartSubject}
                   value={groupKey}
                   options={[...groups].map(([key, rows]) => ({

@@ -2,7 +2,7 @@ import { useFocusEffect, useRouter } from "expo-router";
 import { useCallback, useRef, useState } from "react";
 import { Alert, StyleSheet, Text, View } from "react-native";
 import {
-  deleteMeasurement, fetchChildren, fetchMeasurements, formatHeight, formatMeasurementDate,
+  deleteMeasurement, fetchChildren, fetchMeasurements, formatHeight, formatMeasurementDate, GenericRequestError,
   isMeasurementDate, isMeasurementHeight, measurementDate, MEASUREMENT_SETTINGS, MEASUREMENT_TIMES,
   saveMeasurement, type ChildMeasurement, type ChildProfile, type MeasurementInput,
 } from "@notch/core";
@@ -43,7 +43,7 @@ export function MeasurementHistory() {
         ) : children === null ? <Text style={styles.secondary}>{t.history.loading}</Text> : child ? (
           <>
             <Field label={t.measurements.child}>
-              {() => <Select accessibilityLabel={t.measurements.child} value={child.id}
+              {() => <Select presentation="inline" accessibilityLabel={t.measurements.child} value={child.id}
                 options={children.map(item => ({ value: item.id, label: item.displayName }))} onChange={setChildId} />}
             </Field>
             <ChildMeasurements key={child.id} child={child} />
@@ -71,7 +71,7 @@ function ChildMeasurements({ child }: { child: ChildProfile }) {
   const [adding, setAdding] = useState(false);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
-  const [loadFailed, setLoadFailed] = useState(false);
+  const [loadFailure, setLoadFailure] = useState<"unavailable" | "retry" | null>(null);
   const [attempt, setAttempt] = useState(0);
   const revision = useRef(0);
   const birth = child.dateOfBirth.slice(0, 10);
@@ -82,10 +82,12 @@ function ChildMeasurements({ child }: { child: ChildProfile }) {
     fetchMeasurements(child.id).then(rows => {
       if (active && revision.current === pendingRevision) {
         setRecords(rows);
-        setLoadFailed(false);
+        setLoadFailure(null);
       }
-    }).catch(() => {
-      if (active && revision.current === pendingRevision) setLoadFailed(true);
+    }).catch((error: unknown) => {
+      if (active && revision.current === pendingRevision) {
+        setLoadFailure(error instanceof GenericRequestError && error.status === 503 ? "unavailable" : "retry");
+      }
     });
     return () => { active = false; };
   }, [child.id, attempt]));
@@ -103,9 +105,10 @@ function ChildMeasurements({ child }: { child: ChildProfile }) {
     try {
       const record = await saveMeasurement(child.id, { heightCm, measuredOn, timeOfDay: time, setting });
       revision.current += 1;
-      setLoadFailed(false);
+      setLoadFailure(null);
       setRecords(rows => [record, ...(rows ?? []).filter(row => row.id !== record.id)]
         .sort((a, b) => b.measuredOn.localeCompare(a.measuredOn)));
+      setAttempt(value => value + 1);
       setHeight("");
       setTime(null);
       setSetting(null);
@@ -127,7 +130,7 @@ function ChildMeasurements({ child }: { child: ChildProfile }) {
         try {
           await deleteMeasurement(child.id, id);
           revision.current += 1;
-          setLoadFailed(false);
+          setLoadFailure(null);
           setRecords(rows => rows?.filter(row => row.id !== id) ?? []);
         } catch {
           setError(copy.failed);
@@ -137,12 +140,6 @@ function ChildMeasurements({ child }: { child: ChildProfile }) {
       } },
     ]);
   }
-
-  if (loadFailed) return <>
-    <Text accessibilityRole="alert" style={styles.error}>{copy.loadFailed}</Text>
-    <Button variant="secondary" onPress={() => { setLoadFailed(false); setAttempt(attempt + 1); }}>{copy.retry}</Button>
-  </>;
-  if (!records) return <Text style={styles.secondary}>{t.history.loading}</Text>;
 
   return (
     <>
@@ -165,7 +162,15 @@ function ChildMeasurements({ child }: { child: ChildProfile }) {
       <Button variant="secondary" disabled={busy} onPress={() => { setAdding(false); setError(""); }}>{t.common.cancel}</Button>
       </> : <Button disabled={busy} onPress={() => setAdding(true)}>{copy.save}</Button>}
       {error ? <Text accessibilityRole="alert" style={styles.error}>{error}</Text> : null}
-      {records.length ? records.map(row => (
+      {loadFailure ? <>
+        <Text accessibilityRole="alert" style={styles.error}>
+          {loadFailure === "unavailable" ? copy.unavailable : copy.loadFailed}
+        </Text>
+        {loadFailure === "retry" && (
+          <Button variant="secondary" onPress={() => { setLoadFailure(null); setAttempt(value => value + 1); }}>{copy.retry}</Button>
+        )}
+      </> : records === null ? <Text style={styles.secondary}>{t.history.loading}</Text> : null}
+      {records?.map(row => (
         <View key={row.id} style={styles.record}>
           <View style={styles.recordText}>
             <Text style={styles.title}>{formatHeight(row.heightCm, units, t)}</Text>
@@ -179,7 +184,8 @@ function ChildMeasurements({ child }: { child: ChildProfile }) {
             pathname: "/", params: { child: child.id, measurement: row.id },
           })}>{copy.predict}</Button>
         </View>
-      )) : <Text style={styles.secondary}>{copy.empty}</Text>}
+      ))}
+      {records?.length === 0 && !loadFailure ? <Text style={styles.secondary}>{copy.empty}</Text> : null}
     </>
   );
 }

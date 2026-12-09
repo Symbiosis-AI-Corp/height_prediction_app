@@ -1,0 +1,65 @@
+Results
+The predicted adult height is 180.6 cm
+Based on a 5-year-old male measuring 112.0 cm and 20.0 kg.
+ML MODEL
+PREDICTED HEIGHT
+180.6
+cm
+80% likely range
+173.1 cm – 188.0 cm
+Predicted weight
+70.5 kg
+61.4 kg – 82.7 kg
+Predicted BMI
+21.6
+Model: gbm-v1
+HEIGHT FOR AGE
+Now, at age 5
+Average
+75th percentile
+Taller than about 75 in 100 peers
+3.1 cm taller than average
+Typical: 102.9 cm – 114.8 cm
+Predicted, at age 20
+Average
+70th percentile
+Taller than about 70 in 100 peers
+3.7 cm taller than average
+Typical: 167.7 cm – 186.0 cm
+“Typical” is the middle 80% (10th–90th percentile) of the CDC growth reference for the same age and sex. Healthy children vary widely, and sitting outside the typical range is not by itself a problem. The predicted column reads the ML model's height estimate against the reference at that age.
+HEIGHT OVER TIME
+height (cm) · age (years)
+100
+120
+140
+160
+180
+8
+12
+16
+20
+Tap the chart to explore heights by age.
+Measured
+ML prediction
+80% likely range
+Typical range for age
+INPUTS USED
+Sex
+Male
+Current age
+5 years
+Height
+112.0 cm
+Weight
+20.0 kg
+Current BMI
+15.9
+Target age
+20 years
+Mother height
+165.0 cm
+Father height
+180.0 cm
+For informational purposes only. Not medical advice.
+Edit inputs
+New prediction

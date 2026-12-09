@@ -26,12 +26,12 @@ async function handle(request: Request, { params }: Context) {
       const query = table.select(columns).eq("userId", user.id).eq("childId", childId).eq("kind", "measurement");
       if (id) {
         const { data, error } = await query.eq("id", id).maybeSingle();
-        if (error) throw new Error(error.message);
+        if (error) throw error;
         return data ? Response.json(data) : Response.json({ error: "Measurement not found" }, { status: 404 });
       }
       const { data, error } = await query.order("measuredOn", { ascending: false })
         .order("createdAt", { ascending: false });
-      if (error) throw new Error(error.message);
+      if (error) throw error;
       return Response.json(data);
     }
 
@@ -39,7 +39,7 @@ async function handle(request: Request, { params }: Context) {
       if (!id) return Response.json({ error: "Measurement ID required" }, { status: 400 });
       const { error } = await table.delete()
         .eq("userId", user.id).eq("childId", childId).eq("kind", "measurement").eq("id", id);
-      if (error) throw new Error(error.message);
+      if (error) throw error;
       return new Response(null, { status: 204 });
     }
 
@@ -61,10 +61,14 @@ async function handle(request: Request, { params }: Context) {
       heightCm, measuredOn, timeOfDay, setting,
     })
       .select(columns).single();
-    if (error) throw new Error(error.message);
+    if (error) throw error;
     return Response.json(data, { status: 201 });
   } catch (error) {
     console.error("Measurement request failed", error);
+    const code = error && typeof error === "object" && "code" in error ? error.code : null;
+    if (code === "42703" || code === "PGRST204") {
+      return Response.json({ error: "Measurement storage is unavailable" }, { status: 503 });
+    }
     return Response.json({ error: "Measurement request failed" }, { status: 500 });
   }
 }

@@ -223,6 +223,11 @@ apps/web/out/
 .env.local
 .env.*.local
 
+# Generated mobile release packages
+*.aab
+*.apk
+*.ipa
+
 # IDE / OS
 .idea/
 .DS_Store

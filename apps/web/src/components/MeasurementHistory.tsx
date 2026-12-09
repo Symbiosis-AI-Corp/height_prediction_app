@@ -1,7 +1,7 @@
 "use client";
 
 import Link from "next/link";
-import { useEffect, useState, type FormEvent } from "react";
+import { useEffect, useRef, useState, type FormEvent } from "react";
 import {
   deleteMeasurement, fetchChildren, fetchMeasurements, formatHeight, formatMeasurementDate,
   isMeasurementDate, isMeasurementHeight, measurementDate, MEASUREMENT_SETTINGS, MEASUREMENT_TIMES,
@@ -70,12 +70,18 @@ function ChildMeasurements({ child }: { child: ChildProfile }) {
   const [error, setError] = useState("");
   const [loadFailed, setLoadFailed] = useState(false);
   const [attempt, setAttempt] = useState(0);
+  const revision = useRef(0);
   const birth = child.dateOfBirth.slice(0, 10);
 
   useEffect(() => {
     let active = true;
-    fetchMeasurements(child.id).then(rows => { if (active) setRecords(rows); })
-      .catch(() => { if (active) setLoadFailed(true); });
+    const pendingRevision = revision.current;
+    fetchMeasurements(child.id).then(rows => {
+      if (active && revision.current === pendingRevision) {
+        setRecords(rows);
+        setLoadFailed(false);
+      }
+    }).catch(() => { if (active && revision.current === pendingRevision) setLoadFailed(true); });
     return () => { active = false; };
   }, [child.id, attempt]);
 
@@ -91,7 +97,9 @@ function ChildMeasurements({ child }: { child: ChildProfile }) {
     setError("");
     try {
       const record = await saveMeasurement(child.id, { heightCm, measuredOn: date, timeOfDay: time, setting });
+      revision.current += 1;
       setRecords(rows => [record, ...(rows ?? [])].sort((a, b) => b.measuredOn.localeCompare(a.measuredOn)));
+      setAttempt(value => value + 1);
       setHeight("");
       setTime(null);
       setSetting(null);
@@ -109,6 +117,7 @@ function ChildMeasurements({ child }: { child: ChildProfile }) {
     setError("");
     try {
       await deleteMeasurement(child.id, id);
+      revision.current += 1;
       setRecords(rows => rows?.filter(row => row.id !== id) ?? []);
     } catch {
       setError(copy.failed);
@@ -116,12 +125,6 @@ function ChildMeasurements({ child }: { child: ChildProfile }) {
       setBusy(false);
     }
   }
-
-  if (loadFailed) return <div role="alert" className="space-y-2">
-    <p>{copy.loadFailed}</p>
-    <Button variant="secondary" onClick={() => { setLoadFailed(false); setAttempt(attempt + 1); }}>{copy.retry}</Button>
-  </div>;
-  if (!records) return <p className="text-sm text-text-secondary">{t.history.loading}</p>;
 
   return (
     <>
@@ -158,9 +161,14 @@ function ChildMeasurements({ child }: { child: ChildProfile }) {
         </fieldset>
       </form> : <Button type="button" disabled={busy} onClick={() => setAdding(true)}>{copy.save}</Button>}
       {error && <p role="alert" className="text-sm text-danger-700">{error}</p>}
-      {records.length === 0 ? <p className="text-sm text-text-secondary">{copy.empty}</p> : (
+      {loadFailed ? <div role="alert" className="space-y-2">
+        <p>{copy.loadFailed}</p>
+        <Button variant="secondary" onClick={() => { setLoadFailed(false); setAttempt(value => value + 1); }}>{copy.retry}</Button>
+      </div> : records === null ? <p className="text-sm text-text-secondary">{t.history.loading}</p> : null}
+      {records?.length === 0 && !loadFailed && <p className="text-sm text-text-secondary">{copy.empty}</p>}
+      {Boolean(records?.length) && (
         <ul className="divide-y divide-border">
-          {records.map(row => <li key={row.id} className="flex items-center justify-between gap-3 py-3">
+          {records?.map(row => <li key={row.id} className="flex items-center justify-between gap-3 py-3">
             <div>
               <p className="text-sm font-semibold">{formatHeight(row.heightCm, units, t)}</p>
               <p className="text-sm text-text-secondary">
