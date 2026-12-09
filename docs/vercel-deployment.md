@@ -43,7 +43,7 @@ If Root Directory is blank or `.`, Vercel builds from the repo root where there 
 
 ## Production deployments from GitHub Actions
 
-The [web deploy workflow](../.github/workflows/vercel.yml) runs on every push to `main`. It pulls the existing Vercel project's production settings, builds from the monorepo checkout, and deploys the prebuilt output. The Vercel Git integration skips `main` to prevent duplicate production deployments.
+The [web deploy workflow](../.github/workflows/vercel.yml) runs on every push to `main`. It sends the monorepo checkout to the existing Vercel project, where the build can access its configured production environment variables, including variables stored as Secrets. The Vercel Git integration skips `main` to prevent duplicate production deployments.
 
 In the GitHub repository, open **Settings → Secrets and variables → Actions** and add these repository secrets:
 

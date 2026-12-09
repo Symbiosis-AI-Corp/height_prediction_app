@@ -27,7 +27,7 @@ jobs:
           node-version: '24'
       - name: Install Vercel CLI
         run: npm install --global vercel@68.9.0
-      - name: Pull production settings
+      - name: Build and deploy on Vercel
         env:
           VERCEL_TOKEN: ${{ secrets.VERCEL_TOKEN }}
         run: |
@@ -35,12 +35,4 @@ jobs:
             echo '::error::Set the VERCEL_TOKEN, VERCEL_ORG_ID, and VERCEL_PROJECT_ID repository secrets.'
             exit 1
           fi
-          vercel pull --yes --environment=production --token="$VERCEL_TOKEN"
-      - name: Build web app
-        env:
-          VERCEL_TOKEN: ${{ secrets.VERCEL_TOKEN }}
-        run: vercel build --prod --token="$VERCEL_TOKEN"
-      - name: Deploy to production
-        env:
-          VERCEL_TOKEN: ${{ secrets.VERCEL_TOKEN }}
-        run: vercel deploy --prebuilt --prod --yes --token="$VERCEL_TOKEN"
+          vercel deploy --prod --yes --token="$VERCEL_TOKEN"
