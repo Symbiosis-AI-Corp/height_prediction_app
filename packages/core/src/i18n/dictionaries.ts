@@ -313,6 +313,8 @@ const en = {
     runPrediction: "Run a prediction",
     ageTransition: (from: number, to: number) =>
       `age ${formatAgeYears(from)} → ${formatAgeYears(to)}`,
+    measuredHeight: (height: string) => `Measured: ${height}`,
+    predictedHeight: (height: string) => `Predicted: ${height}`,
     llmValue: (height: string) => `LLM: ${height}`,
   },
 
@@ -965,6 +967,8 @@ const zhCN: Dictionary = {
     runPrediction: "开始预测",
     ageTransition: (from: number, to: number) =>
       `${formatAgeYears(from)} 岁 → ${formatAgeYears(to)} 岁`,
+    measuredHeight: (height: string) => `实测身高：${height}`,
+    predictedHeight: (height: string) => `预测身高：${height}`,
     llmValue: (height: string) => `大语言模型：${height}`,
   },
 

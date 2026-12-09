@@ -1,10 +1,9 @@
 "use client";
 
 import Link from "next/link";
-import { createPortal } from "react-dom";
-import { useEffect, useRef, useState, type FormEvent } from "react";
+import { useEffect, useRef, useState, type FormEvent, type ReactNode } from "react";
 import {
-  deleteMeasurement, fetchChildren, fetchMeasurements, formatHeight, formatMeasurementDate,
+  deleteMeasurement, fetchChildren, fetchMeasurements,
   isMeasurementDate, isMeasurementHeight, measurementDate, MEASUREMENT_SETTINGS, MEASUREMENT_TIMES,
   saveMeasurement, type ChildMeasurement, type ChildProfile, type MeasurementInput,
 } from "@notch/core";
@@ -13,7 +12,14 @@ import { Button, Card, Field, HeightField, Input, Select } from "@/components/ui
 import { useI18n } from "@/lib/i18n/context";
 import { useUnits } from "@/lib/units/context";
 
-export function MeasurementHistory({ historyList }: { historyList: HTMLUListElement | null }) {
+type MeasurementList = {
+  child: ChildProfile;
+  records: (ChildMeasurement & { deleteAction: ReactNode })[];
+};
+
+type RenderHistory = (form: ReactNode, measurements?: MeasurementList) => ReactNode;
+
+export function MeasurementHistory({ renderHistory }: { renderHistory: RenderHistory }) {
   const { t } = useI18n();
   const [children, setChildren] = useState<ChildProfile[] | null>(null);
   const [childId, setChildId] = useState("");
@@ -29,39 +35,50 @@ export function MeasurementHistory({ historyList }: { historyList: HTMLUListElem
   }, [attempt]);
 
   const child = children?.find(item => item.id === childId) ?? children?.[0];
-  return (
+  const card = (content: ReactNode) => (
     <Card>
       <section className="space-y-4">
         <h2 className="text-lg font-semibold text-text-primary">{t.measurements.title}</h2>
-        {failed ? (
-          <div role="alert" className="space-y-2">
-            <p>{t.measurements.loadFailed}</p>
-            <Button variant="secondary" onClick={() => { setFailed(false); setAttempt(attempt + 1); }}>
-              {t.measurements.retry}
-            </Button>
-          </div>
-        ) : children === null ? (
-          <p className="text-sm text-text-secondary">{t.history.loading}</p>
-        ) : child ? (
+        {content}
+      </section>
+    </Card>
+  );
+
+  if (child && children) {
+    return (
+      <ChildMeasurements
+        key={child.id}
+        child={child}
+        renderHistory={(form, measurements) => renderHistory(card(
           <>
             <Field label={t.measurements.child}>
               {({ id }) => <Select id={id} value={child.id} onChange={event => setChildId(event.target.value)}>
                 {children.map(item => <option key={item.id} value={item.id}>{item.displayName}</option>)}
               </Select>}
             </Field>
-            <ChildMeasurements key={child.id} child={child} historyList={historyList} />
-          </>
-        ) : <Link href="/children/new" className="text-sm text-primary-700 underline">{t.measurements.addChild}</Link>}
-      </section>
-    </Card>
-  );
+            {form}
+          </>,
+        ), measurements)}
+      />
+    );
+  }
+
+  return renderHistory(card(failed ? (
+    <div role="alert" className="space-y-2">
+      <p>{t.measurements.loadFailed}</p>
+      <Button variant="secondary" onClick={() => { setFailed(false); setAttempt(attempt + 1); }}>
+        {t.measurements.retry}
+      </Button>
+    </div>
+  ) : children === null ? (
+    <p className="text-sm text-text-secondary">{t.history.loading}</p>
+  ) : (
+    <Link href="/children/new" className="text-sm text-primary-700 underline">{t.measurements.addChild}</Link>
+  )));
 }
 
-function ChildMeasurements({ child, historyList }: {
-  child: ChildProfile;
-  historyList: HTMLUListElement | null;
-}) {
-  const { locale, t } = useI18n();
+function ChildMeasurements({ child, renderHistory }: { child: ChildProfile; renderHistory: RenderHistory }) {
+  const { t } = useI18n();
   const { units } = useUnits();
   const copy = t.measurements;
   const [records, setRecords] = useState<ChildMeasurement[] | null>(null);
@@ -130,7 +147,7 @@ function ChildMeasurements({ child, historyList }: {
     }
   }
 
-  return (
+  return renderHistory(
     <>
       {adding ? <form onSubmit={save}>
         <fieldset disabled={busy} className="space-y-3">
@@ -170,26 +187,18 @@ function ChildMeasurements({ child, historyList }: {
         <Button variant="secondary" onClick={() => { setLoadFailed(false); setAttempt(value => value + 1); }}>{copy.retry}</Button>
       </div> : records === null ? <p className="text-sm text-text-secondary">{t.history.loading}</p> : null}
       {records?.length === 0 && !loadFailed && <p className="text-sm text-text-secondary">{copy.empty}</p>}
-      {historyList && records?.length ? createPortal(
-        records.map(row => <li key={row.id} className="flex items-start justify-between gap-3 rounded-lg border border-border bg-surface p-4">
-            <div>
-              <p className="text-sm font-medium text-text-primary">{child.displayName} · {copy.title}</p>
-              <p className="mt-1 text-lg font-semibold text-text-primary">{formatHeight(row.heightCm, units, t)}</p>
-              <p className="mt-1 text-xs text-text-muted">
-                {[formatMeasurementDate(row.measuredOn, locale), row.timeOfDay && copy.times[row.timeOfDay],
-                  row.setting && copy.settings[row.setting]].filter(Boolean).join(" · ")}
-              </p>
-            </div>
-            <div className="flex flex-wrap items-center gap-2">
-              <Link className="text-sm font-medium text-primary-700 underline"
-                href={`/assessment?${new URLSearchParams({ child: child.id, measurement: row.id })}`}>
-                {copy.predict}
-              </Link>
-              <Button variant="ghost" size="sm" disabled={busy} onClick={() => remove(row.id)}>{t.common.delete}</Button>
-            </div>
-          </li>),
-        historyList,
-      ) : null}
-    </>
+    </>,
+    {
+      child,
+      records: (records ?? []).map(row => ({
+        ...row,
+        deleteAction: (
+          <button type="button" className="text-xs text-text-muted hover:text-danger-600 disabled:opacity-50"
+            disabled={busy} onClick={() => remove(row.id)}>
+            {t.common.delete}
+          </button>
+        ),
+      })),
+    },
   );
 }
