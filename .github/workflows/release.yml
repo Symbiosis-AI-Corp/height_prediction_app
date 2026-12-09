@@ -12,12 +12,22 @@ on:
       - 'package-lock.json'
       - '.github/workflows/release.yml'
   workflow_dispatch:
+    inputs:
+      platform:
+        description: Expo platform to build
+        type: choice
+        required: true
+        default: both
+        options:
+          - both
+          - ios
+          - android
 
 permissions:
   contents: read
 
 concurrency:
-  group: ci-and-expo-${{ github.ref }}
+  group: ci-and-expo-${{ github.event_name }}-${{ github.ref }}
   cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 jobs:
@@ -37,13 +47,13 @@ jobs:
   expo:
     name: Expo release (${{ matrix.platform }})
     needs: typecheck
-    if: github.ref == 'refs/heads/main' && github.event_name != 'pull_request'
+    if: github.ref == 'refs/heads/main' && github.event_name == 'workflow_dispatch'
     runs-on: ubuntu-latest
     timeout-minutes: 180
     strategy:
       fail-fast: false
       matrix:
-        platform: [ios, android]
+        platform: ${{ fromJSON(inputs.platform == 'ios' && '["ios"]' || inputs.platform == 'android' && '["android"]' || '["ios","android"]') }}
     defaults:
       run:
         working-directory: apps/mobile
