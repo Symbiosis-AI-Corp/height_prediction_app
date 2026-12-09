@@ -41,13 +41,17 @@ If Root Directory is blank or `.`, Vercel builds from the repo root where there 
 
 **Do not set** `API_URL` on Vercel. That is only for local dev with a separate FastAPI server.
 
-## Git settings
+## Production deployments from GitHub Actions
 
-**Settings → Git**:
+The [web deploy workflow](../.github/workflows/vercel.yml) runs on every push to `main`. It pulls the existing Vercel project's production settings, builds from the monorepo checkout, and deploys the prebuilt output. The Vercel Git integration skips `main` to prevent duplicate production deployments.
 
-- Repository: `billyhsun/height_prediction_app`
-- Production branch: `main`
-- Vercel account linked to **billyhsun** GitHub
+In the GitHub repository, open **Settings → Secrets and variables → Actions** and add these repository secrets:
+
+| Secret | Value |
+|---------|-------|
+| `VERCEL_TOKEN` | A [Vercel access token](https://vercel.com/account/tokens) with access to the Heightmaxxing project |
+| `VERCEL_ORG_ID` | The ID of the Vercel team that owns the project (`orgId` in `.vercel/project.json`) |
+| `VERCEL_PROJECT_ID` | The ID of the existing Heightmaxxing project (`projectId` in `.vercel/project.json`) |
 
 ## After changing Root Directory
 
