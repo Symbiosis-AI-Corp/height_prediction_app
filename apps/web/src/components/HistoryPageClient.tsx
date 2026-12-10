@@ -119,6 +119,9 @@ export function HistoryPageClient() {
             {t.history.title}
           </h1>
           <p className="text-sm text-text-secondary">{t.history.subtitle}</p>
+          <a href="/api/user/export" className="inline-block text-sm font-medium text-primary-700 hover:text-primary-800">
+            {t.history.exportCsv}
+          </a>
         </header>
 
         {measurementForm}

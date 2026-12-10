@@ -314,6 +314,7 @@ const en = {
     ageTransition: (from: number, to: number) =>
       `age ${formatAgeYears(from)} → ${formatAgeYears(to)}`,
     measuredHeight: (height: string) => `Measured: ${height}`,
+    exportCsv: "Download child profiles and history (CSV)",
     predictedHeight: (height: string) => `Predicted: ${height}`,
     llmValue: (height: string) => `LLM: ${height}`,
   },
@@ -968,6 +969,7 @@ const zhCN: Dictionary = {
     ageTransition: (from: number, to: number) =>
       `${formatAgeYears(from)} 岁 → ${formatAgeYears(to)} 岁`,
     measuredHeight: (height: string) => `实测身高：${height}`,
+    exportCsv: "下载儿童档案和历史记录（CSV）",
     predictedHeight: (height: string) => `预测身高：${height}`,
     llmValue: (height: string) => `大语言模型：${height}`,
   },
