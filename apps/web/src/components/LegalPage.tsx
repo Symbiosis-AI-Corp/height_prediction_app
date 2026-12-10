@@ -3,8 +3,7 @@
 import { SUPPORT_EMAIL } from "@notch/core";
 import { useTranslations } from "@/lib/i18n/context";
 
-/** Bumped whenever the legal copy in the dictionaries materially changes. */
-const LAST_UPDATED = "2026-12-08";
+const LAST_UPDATED = { privacy: "2026-12-09", terms: "2026-12-08" };
 
 /**
  * Renders the privacy policy or the terms of use from the locale dictionaries,
@@ -23,7 +22,7 @@ export function LegalPage({ document }: { document: "privacy" | "terms" }) {
           {doc.title}
         </h1>
         <p className="text-xs text-text-muted">
-          {t.legal.lastUpdated(LAST_UPDATED)}
+          {t.legal.lastUpdated(LAST_UPDATED[document])}
         </p>
         <p className="mt-2 text-sm leading-relaxed text-text-secondary">
           {doc.intro}
@@ -52,6 +51,17 @@ export function LegalPage({ document }: { document: "privacy" | "terms" }) {
                     className="text-sm leading-relaxed text-text-secondary"
                   >
                     {bullet}
+                  </li>
+                ))}
+              </ul>
+            )}
+            {"links" in section && section.links && (
+              <ul className="ml-5 flex list-disc flex-col gap-1.5 text-sm">
+                {section.links.map(({ label, href }) => (
+                  <li key={href}>
+                    <a href={href} className="font-medium text-primary-700 underline underline-offset-2">
+                      {label}
+                    </a>
                   </li>
                 ))}
               </ul>

@@ -64,6 +64,7 @@ export function ResultsPageClient() {
   const t = useTranslations();
   const [session, setSession] = useState<PredictionSession | null>(null);
   const [savedToAccount, setSavedToAccount] = useState(false);
+  const [saving, setSaving] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [loading, setLoading] = useState(true);
   const [saved, setSaved] = useState<SavedPredictionSummary[]>([]);
@@ -73,6 +74,7 @@ export function ResultsPageClient() {
     setLoading(true);
     setError(null);
     setSession(null);
+    setSaving(false);
 
     function showSession(next: PredictionSession, alreadySaved = false) {
       if (cancelled) return;
@@ -80,6 +82,7 @@ export function ResultsPageClient() {
       setSavedToAccount(alreadySaved || next.savedToAccount === true);
       setLoading(false);
       if (!next.pending) return;
+      setSaving(next.pending === "save");
 
       const completion = completePredictionSession(next, {
         unavailable: t.form.serviceUnavailable,
@@ -89,7 +92,13 @@ export function ResultsPageClient() {
         if (!cancelled) setSession(result);
       });
       void completion.saved.then((saved) => {
-        if (!cancelled) setSavedToAccount(saved);
+        if (cancelled) return;
+        if (saved) {
+          const stored = loadPredictionSession();
+          if (stored?.requestId === next.requestId) setSession(stored);
+        }
+        setSavedToAccount(saved);
+        setSaving(false);
       });
     }
 
@@ -212,6 +221,7 @@ export function ResultsPageClient() {
     <PredictionResults
       session={session}
       savedToAccount={savedToAccount}
+      saving={saving}
       history={history}
     />
   );

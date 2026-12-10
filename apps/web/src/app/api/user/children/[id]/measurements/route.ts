@@ -1,4 +1,5 @@
 import {
+  ageAtMeasurement,
   isMeasurementDate,
   isMeasurementHeight,
   MEASUREMENT_SETTINGS,
@@ -55,14 +56,17 @@ async function handle(request: Request, { params }: Context) {
       return Response.json({ error: "Invalid measurement" }, { status: 400 });
     }
 
-    const currentAgeYears = (Date.parse(measuredOn) - Date.parse(birth)) / (365.2425 * 86_400_000);
-    const { data, error } = await table.insert({
-      kind: "measurement", userId: user.id, childId, sex: child.sex, currentAgeYears,
-      heightCm, measuredOn, timeOfDay, setting,
-    })
-      .select(columns).single();
+    const currentAgeYears = ageAtMeasurement(birth, measuredOn);
+    const values = { sex: child.sex, currentAgeYears, heightCm, measuredOn, timeOfDay, setting };
+    const editing = request.method === "PATCH";
+    if (editing && !id) return Response.json({ error: "Measurement ID required" }, { status: 400 });
+    const query = editing
+      ? table.update(values).eq("userId", user.id).eq("childId", childId).eq("kind", "measurement").eq("id", id)
+      : table.insert({ ...values, kind: "measurement", userId: user.id, childId });
+    const { data, error } = await query.select(columns).maybeSingle();
     if (error) throw error;
-    return Response.json(data, { status: 201 });
+    if (!data) return Response.json({ error: "Measurement not found" }, { status: 404 });
+    return Response.json(data, { status: editing ? 200 : 201 });
   } catch (error) {
     console.error("Measurement request failed", error);
     const code = error && typeof error === "object" && "code" in error ? error.code : null;
@@ -73,4 +77,4 @@ async function handle(request: Request, { params }: Context) {
   }
 }
 
-export { handle as GET, handle as POST, handle as DELETE };
+export { handle as GET, handle as POST, handle as PATCH, handle as DELETE };

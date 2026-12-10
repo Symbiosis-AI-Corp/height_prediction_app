@@ -289,6 +289,7 @@ const en = {
     times: { morning: "Morning", afternoon: "Afternoon", evening: "Evening" },
     settings: { home: "Home", clinic: "Doctor’s office", other: "Other" },
     save: "Log measurement",
+    saveChanges: "Save changes",
     predict: "Predict from this measurement",
     predictionSource: (date: string) => `Using height measured on ${date}. Enter the child’s weight from around that date.`,
     predictionSourceFailed: "Couldn’t open this measurement. Go back to History and try again.",
@@ -314,7 +315,7 @@ const en = {
     ageTransition: (from: number, to: number) =>
       `age ${formatAgeYears(from)} → ${formatAgeYears(to)}`,
     measuredHeight: (height: string) => `Measured: ${height}`,
-    exportCsv: "Download child profiles and history (CSV)",
+    exportCsv: "Download this child’s history (CSV)",
     predictedHeight: (height: string) => `Predicted: ${height}`,
     llmValue: (height: string) => `LLM: ${height}`,
   },
@@ -471,7 +472,7 @@ const en = {
     privacy: {
       title: "Privacy policy",
       intro:
-        "Heightmaxxing AI is a child growth tracker: it estimates a child's future height, weight, and BMI from measurements you enter. This page says what information the service handles, where it goes, and how to remove it. The short version: we collect only what the predictions and your account need, we do not run ads, and we never sell data.",
+        "Heightmaxxing AI estimates a child's future height, weight, and BMI from measurements you enter. This policy explains how we use information for predictions and accounts, how advertising on the website works, and how to delete your saved data.",
       sections: [
         {
           heading: "Information you provide",
@@ -490,7 +491,19 @@ const en = {
         {
           heading: "How information is used",
           paragraphs: [
-            "To compute predictions, show your history, and run your account. Nothing else: no advertising, no sale of data, no sharing for marketing.",
+            "We use child profiles, measurements, and prediction inputs to calculate estimates, show your history, and run your account. We do not send those records to Google AdSense or use them to target website ads.",
+          ],
+        },
+        {
+          heading: "Website advertising and cookies",
+          paragraphs: [
+            "The Home and Support pages use Google AdSense. When the ad script loads, Google and participating ad providers may receive information such as your IP address, browser or device information, and interactions with ads. They may use cookies or similar technologies to serve and measure ads and prevent fraud.",
+            "Google and its advertising partners may use advertising cookies to show personalized ads based on past visits to this or other websites, depending on your settings and consent choices. You can turn off personalized ads in Google’s ad settings, manage some participating providers through YourAdChoices, and manage cookies through your browser.",
+          ],
+          links: [
+            { label: "Google’s ad settings", href: "https://myadcenter.google.com/" },
+            { label: "How Google uses information from sites that use its services", href: "https://policies.google.com/technologies/partner-sites" },
+            { label: "YourAdChoices", href: "https://optout.aboutads.info/" },
           ],
         },
         {
@@ -945,6 +958,7 @@ const zhCN: Dictionary = {
     times: { morning: "上午", afternoon: "下午", evening: "晚上" },
     settings: { home: "家中", clinic: "诊所", other: "其他" },
     save: "记录身高",
+    saveChanges: "保存修改",
     predict: "用这条测量记录预测",
     predictionSource: (date: string) => `正在使用 ${date} 测量的身高。请输入孩子在该日期前后的体重。`,
     predictionSourceFailed: "无法打开这条测量记录。请返回历史记录重试。",
@@ -969,7 +983,7 @@ const zhCN: Dictionary = {
     ageTransition: (from: number, to: number) =>
       `${formatAgeYears(from)} 岁 → ${formatAgeYears(to)} 岁`,
     measuredHeight: (height: string) => `实测身高：${height}`,
-    exportCsv: "下载儿童档案和历史记录（CSV）",
+    exportCsv: "下载该儿童的历史记录（CSV）",
     predictedHeight: (height: string) => `预测身高：${height}`,
     llmValue: (height: string) => `大语言模型：${height}`,
   },
@@ -1089,7 +1103,7 @@ const zhCN: Dictionary = {
     privacy: {
       title: "隐私政策",
       intro:
-        "Heightmaxxing AI 是一款儿童成长记录工具：根据您输入的测量数据估算孩子未来的身高、体重和 BMI。本页说明本服务处理哪些信息、信息流向何处，以及如何删除。简而言之：我们只收集预测和账户运行所必需的信息，不投放广告，也绝不出售数据。",
+        "Heightmaxxing AI 根据您输入的测量数据估算孩子未来的身高、体重和 BMI。本政策说明我们如何使用信息来提供预测和账户功能、网站广告如何运作，以及如何删除已保存的数据。",
       sections: [
         {
           heading: "您提供的信息",
@@ -1108,7 +1122,19 @@ const zhCN: Dictionary = {
         {
           heading: "信息的用途",
           paragraphs: [
-            "用于计算预测、展示历史记录和运行您的账户。仅此而已：没有广告，不出售数据，不用于营销目的的共享。",
+            "我们使用儿童档案、测量数据和预测输入来计算估算结果、展示历史记录并管理您的账户。我们不会将这些记录发送给 Google AdSense，也不会用这些记录来定向投放网站广告。",
+          ],
+        },
+        {
+          heading: "网站广告和 Cookie",
+          paragraphs: [
+            "首页和支持页面使用 Google AdSense。加载广告脚本时，Google 和参与广告投放的服务商可能会收到您的 IP 地址、浏览器或设备信息，以及您与广告互动的信息。他们可能会使用 Cookie 或类似技术来投放广告、衡量广告效果和防止欺诈。",
+            "根据您的设置和同意选项，Google 及其广告合作伙伴可能会使用广告 Cookie，根据您以往访问本网站或其他网站的情况展示个性化广告。您可以在 Google 广告设置中关闭个性化广告，通过 YourAdChoices 管理部分参与服务商的广告偏好，也可以通过浏览器管理 Cookie。",
+          ],
+          links: [
+            { label: "Google 广告设置", href: "https://myadcenter.google.com/" },
+            { label: "Google 如何使用采用其服务的网站所提供的信息", href: "https://policies.google.com/technologies/partner-sites?hl=zh-CN" },
+            { label: "YourAdChoices", href: "https://optout.aboutads.info/" },
           ],
         },
         {

@@ -14,7 +14,7 @@ import { useUnits } from "@/lib/units/context";
 
 type MeasurementList = {
   child: ChildProfile;
-  records: (ChildMeasurement & { deleteAction: ReactNode })[];
+  records: (ChildMeasurement & { editAction: ReactNode; deleteAction: ReactNode })[];
 };
 
 type RenderHistory = (form: ReactNode, measurements?: MeasurementList) => ReactNode;
@@ -87,6 +87,7 @@ function ChildMeasurements({ child, renderHistory }: { child: ChildProfile; rend
   const [time, setTime] = useState<MeasurementInput["timeOfDay"]>(null);
   const [setting, setSetting] = useState<MeasurementInput["setting"]>(null);
   const [adding, setAdding] = useState(false);
+  const [editingId, setEditingId] = useState<string>();
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
   const [loadFailed, setLoadFailed] = useState(false);
@@ -117,19 +118,31 @@ function ChildMeasurements({ child, renderHistory }: { child: ChildProfile; rend
     setBusy(true);
     setError("");
     try {
-      const record = await saveMeasurement(child.id, { heightCm, measuredOn: date, timeOfDay: time, setting });
+      const record = await saveMeasurement(child.id, { heightCm, measuredOn: date, timeOfDay: time, setting }, editingId);
       revision.current += 1;
-      setRecords(rows => [record, ...(rows ?? [])].sort((a, b) => b.measuredOn.localeCompare(a.measuredOn)));
+      setRecords(rows => [record, ...(rows ?? []).filter(row => row.id !== record.id)]);
       setAttempt(value => value + 1);
       setHeight("");
       setTime(null);
       setSetting(null);
       setAdding(false);
+      setEditingId(undefined);
     } catch {
       setError(copy.failed);
     } finally {
       setBusy(false);
     }
+  }
+
+  function startEditing(row: ChildMeasurement, button: HTMLButtonElement) {
+    setHeight(String(row.heightCm));
+    setDate(row.measuredOn);
+    setTime(row.timeOfDay);
+    setSetting(row.setting);
+    setEditingId(row.id);
+    setError("");
+    setAdding(true);
+    button.closest("main")?.querySelector("[data-measurement-form]")?.scrollIntoView({ block: "start" });
   }
 
   async function remove(id: string) {
@@ -148,7 +161,7 @@ function ChildMeasurements({ child, renderHistory }: { child: ChildProfile; rend
   }
 
   return renderHistory(
-    <>
+    <div data-measurement-form className="space-y-4">
       {adding ? <form onSubmit={save}>
         <fieldset disabled={busy} className="space-y-3">
           <HeightField valueCm={height} onChangeCm={setHeight} units={units} t={t}
@@ -174,24 +187,39 @@ function ChildMeasurements({ child, renderHistory }: { child: ChildProfile; rend
             </Field>
           </div>
           <div className="flex gap-3">
-            <Button type="submit">{copy.save}</Button>
+            <Button type="submit">{editingId ? t.measurements.saveChanges : copy.save}</Button>
             <Button type="button" variant="secondary" onClick={() => { setAdding(false); setError(""); }}>
               {t.common.cancel}
             </Button>
           </div>
         </fieldset>
-      </form> : <Button type="button" disabled={busy} onClick={() => setAdding(true)}>{copy.save}</Button>}
+      </form> : <Button type="button" disabled={busy} onClick={() => {
+        if (editingId) {
+          setEditingId(undefined);
+          setHeight("");
+          setDate(measurementDate());
+          setTime(null);
+          setSetting(null);
+        }
+        setAdding(true);
+      }}>{copy.save}</Button>}
       {error && <p role="alert" className="text-sm text-danger-700">{error}</p>}
       {loadFailed ? <div role="alert" className="space-y-2">
         <p>{copy.loadFailed}</p>
         <Button variant="secondary" onClick={() => { setLoadFailed(false); setAttempt(value => value + 1); }}>{copy.retry}</Button>
       </div> : records === null ? <p className="text-sm text-text-secondary">{t.history.loading}</p> : null}
       {records?.length === 0 && !loadFailed && <p className="text-sm text-text-secondary">{copy.empty}</p>}
-    </>,
+    </div>,
     {
       child,
       records: (records ?? []).map(row => ({
         ...row,
+        editAction: (
+          <button type="button" className="text-xs font-medium text-primary-700 hover:text-primary-800 disabled:opacity-50"
+            disabled={busy} onClick={event => startEditing(row, event.currentTarget)}>
+            {t.common.edit}
+          </button>
+        ),
         deleteAction: (
           <button type="button" className="text-xs text-text-muted hover:text-danger-600 disabled:opacity-50"
             disabled={busy} onClick={() => remove(row.id)}>

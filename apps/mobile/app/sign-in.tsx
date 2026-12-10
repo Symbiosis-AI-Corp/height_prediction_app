@@ -1,8 +1,10 @@
 import { useSignIn, useSignUp, useSSO } from "@clerk/clerk-expo";
+import * as AppleAuthentication from "expo-apple-authentication";
+import { randomUUID } from "expo-crypto";
 import { createURL } from "expo-linking";
 import { useRouter } from "expo-router";
-import { useState } from "react";
-import { Platform, Pressable, StyleSheet, Text } from "react-native";
+import { useEffect, useState } from "react";
+import { Platform, Pressable, StyleSheet, Text, View } from "react-native";
 
 import { AuthScreen, authErrorMessage } from "@/components/AuthScreen";
 import { useTranslations } from "@/components/i18n";
@@ -31,7 +33,7 @@ import { Button, Field, Input, fontSize, theme } from "@/components/ui";
  */
 export default function SignInScreen() {
   const { signIn, setActive, isLoaded } = useSignIn();
-  const { isLoaded: isSignUpLoaded } = useSignUp();
+  const { signUp, isLoaded: isSignUpLoaded } = useSignUp();
   const { startSSOFlow } = useSSO();
   const router = useRouter();
   const t = useTranslations();
@@ -45,10 +47,22 @@ export default function SignInScreen() {
   >(null);
   const [error, setError] = useState<string | null>(null);
   const [submitting, setSubmitting] = useState(false);
-  const [googleSubmitting, setGoogleSubmitting] = useState(false);
+  const [socialSubmitting, setSocialSubmitting] = useState<"google" | "apple" | null>(null);
+  const [appleAvailable, setAppleAvailable] = useState(false);
   const [socialSignUp, setSocialSignUp] = useState<NonNullable<Awaited<ReturnType<typeof startSSOFlow>>["signUp"]> | null>(null);
   const [firstName, setFirstName] = useState("");
   const [lastName, setLastName] = useState("");
+  const canUseSocial = (Platform.OS === "ios" || Platform.OS === "android")
+    && isLoaded && isSignUpLoaded && !submitting && !socialSubmitting;
+
+  useEffect(() => {
+    if (Platform.OS !== "ios") return;
+    let active = true;
+    AppleAuthentication.isAvailableAsync()
+      .then(available => { if (active) setAppleAvailable(available); })
+      .catch(() => {});
+    return () => { active = false; };
+  }, []);
 
   function finish() {
     if (router.canGoBack()) router.back();
@@ -56,9 +70,9 @@ export default function SignInScreen() {
   }
 
   async function startGoogleSignIn() {
-    if (Platform.OS !== "android" || !isLoaded || !isSignUpLoaded || submitting || googleSubmitting) return;
+    if (!canUseSocial) return;
 
-    setGoogleSubmitting(true);
+    setSocialSubmitting("google");
     setError(null);
     try {
       const result = await startSSOFlow({ strategy: "oauth_google", redirectUrl: createURL("sign-in") });
@@ -74,21 +88,72 @@ export default function SignInScreen() {
         return;
       }
 
-      const pending = result.signUp;
-      if (pending?.status === "missing_requirements" && pending.missingFields.length > 0 &&
-          pending.missingFields.every((field) => field === "first_name" || field === "last_name")) {
-        setFirstName(pending.firstName ?? "");
-        setLastName(pending.lastName ?? "");
-        setSocialSignUp(pending);
-        return;
-      }
+      if (prepareSocialNames(result.signUp)) return;
 
       if (!(await prepareSecondEmailCode(result.signIn))) setError(t.auth.unsupportedStep);
     } catch (err) {
       setError(authErrorMessage(err, t.auth.signInFailed));
     } finally {
-      setGoogleSubmitting(false);
+      setSocialSubmitting(null);
     }
+  }
+
+  async function startAppleSignIn() {
+    if (!appleAvailable || !canUseSocial || !isLoaded || !isSignUpLoaded) return;
+
+    setSocialSubmitting("apple");
+    setError(null);
+    try {
+      const credential = await AppleAuthentication.signInAsync({
+        nonce: randomUUID(),
+        requestedScopes: [
+          AppleAuthentication.AppleAuthenticationScope.FULL_NAME,
+          AppleAuthentication.AppleAuthenticationScope.EMAIL,
+        ],
+      });
+      if (!credential.identityToken) {
+        setError(t.auth.signInFailed);
+        return;
+      }
+
+      const result = await signIn.create({ strategy: "oauth_token_apple", token: credential.identityToken });
+      if (result.createdSessionId && result.status === "complete") {
+        await setActive({ session: result.createdSessionId });
+        finish();
+        return;
+      }
+      if (result.firstFactorVerification.status === "transferable") {
+        const pending = await signUp.create({
+          transfer: true,
+          firstName: credential.fullName?.givenName ?? undefined,
+          lastName: credential.fullName?.familyName ?? undefined,
+        });
+        if (pending.createdSessionId && pending.status === "complete") {
+          await setActive({ session: pending.createdSessionId });
+          router.replace("/onboarding");
+          return;
+        }
+        if (prepareSocialNames(pending)) return;
+      }
+      if (!(await prepareSecondEmailCode(result))) setError(t.auth.unsupportedStep);
+    } catch (err) {
+      if (!(err && typeof err === "object" && "code" in err && err.code === "ERR_REQUEST_CANCELED")) {
+        setError(authErrorMessage(err, t.auth.signInFailed));
+      }
+    } finally {
+      setSocialSubmitting(null);
+    }
+  }
+
+  function prepareSocialNames(pending: typeof signUp | null) {
+    if (pending?.status !== "missing_requirements" || pending.missingFields.length === 0 ||
+        pending.missingFields.some(field => field !== "first_name" && field !== "last_name")) {
+      return false;
+    }
+    setFirstName(pending.firstName ?? "");
+    setLastName(pending.lastName ?? "");
+    setSocialSignUp(pending);
+    return true;
   }
 
   async function completeSocialSignUp() {
@@ -135,7 +200,7 @@ export default function SignInScreen() {
 
   /** Step one: hand Clerk the email and see what it will accept. */
   async function identify() {
-    if (!isLoaded || submitting || googleSubmitting) return;
+    if (!isLoaded || submitting || socialSubmitting) return;
     if (!email.trim()) {
       setError(t.auth.missingCredentials);
       return;
@@ -277,23 +342,34 @@ export default function SignInScreen() {
             size="lg"
             fullWidth
             loading={submitting}
-            disabled={!isLoaded || googleSubmitting}
+            disabled={!isLoaded || !!socialSubmitting}
             onPress={identify}
           >
             {t.auth.signInAction}
           </Button>
-          {Platform.OS === "android" ? (
+          {Platform.OS === "android" || Platform.OS === "ios" ? (
             <Button
               variant="secondary"
               size="lg"
               fullWidth
-              loading={googleSubmitting}
-              disabled={!isLoaded || !isSignUpLoaded || submitting}
+              loading={socialSubmitting === "google"}
+              disabled={!canUseSocial}
               onPress={startGoogleSignIn}
             >
               {t.auth.continueWithGoogle}
             </Button>
           ) : null}
+          {appleAvailable && (
+            <View pointerEvents={canUseSocial ? "auto" : "none"} style={!canUseSocial && styles.disabled}>
+              <AppleAuthentication.AppleAuthenticationButton
+                buttonType={AppleAuthentication.AppleAuthenticationButtonType.CONTINUE}
+                buttonStyle={AppleAuthentication.AppleAuthenticationButtonStyle.BLACK}
+                cornerRadius={8}
+                style={styles.appleButton}
+                onPress={startAppleSignIn}
+              />
+            </View>
+          )}
         </>
       ) : factor === "password" ? (
         <>
@@ -353,6 +429,8 @@ export default function SignInScreen() {
 }
 
 const styles = StyleSheet.create({
+  appleButton: { width: "100%", height: 48 },
+  disabled: { opacity: 0.5 },
   back: { alignSelf: "center", paddingVertical: theme.space[2] },
   pressed: { opacity: 0.6 },
   backText: {

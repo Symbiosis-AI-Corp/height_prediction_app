@@ -29,6 +29,7 @@ export async function GET(_request: Request, context: RouteContext) {
 
     return NextResponse.json({
       id: prediction.id,
+      childId: prediction.childId,
       createdAt: toIsoString(prediction.createdAt),
       sex: prediction.sex,
       heightCm: prediction.heightCm,

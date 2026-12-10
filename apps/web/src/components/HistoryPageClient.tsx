@@ -4,10 +4,11 @@ import { useEffect, useState, type ReactNode } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import {
+  ageAtMeasurement,
   fetchPredictionHistory,
   formatHeight,
   formatMeasurementDate,
-  groupGrowthHistory,
+  heightInDisplayUnit,
   heightUnitLabel,
   measurementDate,
   savedGrowthChartData,
@@ -16,7 +17,7 @@ import {
 import { useI18n } from "@/lib/i18n/context";
 import { useUnits } from "@/lib/units/context";
 import { displayError } from "@notch/core";
-import { Card, Field, GrowthChart, Select } from "@/components/ui";
+import { Card, GrowthChart } from "@/components/ui";
 import { MeasurementHistory } from "@/components/MeasurementHistory";
 
 export function HistoryPageClient() {
@@ -26,11 +27,9 @@ export function HistoryPageClient() {
   const [predictions, setPredictions] = useState<SavedPredictionSummary[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
-  const [chartGroup, setChartGroup] = useState("");
-  const [chartPrediction, setChartPrediction] = useState("");
 
   useEffect(() => {
-    fetchPredictionHistory()
+    fetchPredictionHistory(true)
       .then(setPredictions)
       .catch((err) => setError(displayError(err, t.history.failedToLoad)))
       .finally(() => setLoading(false));
@@ -44,13 +43,6 @@ export function HistoryPageClient() {
     setPredictions((prev) => prev.filter((p) => p.id !== id));
   }
 
-  const groups = groupGrowthHistory(predictions);
-  const groupKey = groups.has(chartGroup) ? chartGroup : groups.keys().next().value;
-  const group = groupKey ? groups.get(groupKey) : undefined;
-  const forecast = group?.find((row) => row.id === chartPrediction) ?? group?.[0];
-  const growth = group && forecast
-    ? savedGrowthChartData(group, forecast.sex, { units, t }, forecast.id)
-    : null;
   const dateTime = new Intl.DateTimeFormat(locale, { dateStyle: "medium", timeStyle: "short" });
   const dateLabel = (row: SavedPredictionSummary) => dateTime.format(new Date(row.createdAt));
 
@@ -58,8 +50,20 @@ export function HistoryPageClient() {
   const deleteClass = "text-xs text-text-muted hover:text-danger-600 disabled:opacity-50";
 
   return <MeasurementHistory renderHistory={(measurementForm, measurements) => {
+    const child = measurements?.child;
+    const childPredictions = child ? predictions.filter(row => row.childId === child.id) : [];
+    const growth = child && childPredictions.length
+      ? savedGrowthChartData(childPredictions, child.sex, { units, t })
+      : null;
+    const observed = [
+      ...(growth?.observed ?? []),
+      ...(measurements?.records.toReversed().map(row => ({
+        ageYears: ageAtMeasurement(measurements.child.dateOfBirth, row.measuredOn),
+        heightCm: heightInDisplayUnit(row.heightCm, units),
+      })) ?? []),
+    ];
     const entries = [
-      ...predictions.map(prediction => ({
+      ...childPredictions.map(prediction => ({
         key: `prediction-${prediction.id}`,
         day: measurementDate(new Date(prediction.createdAt)),
         timestamp: Date.parse(prediction.createdAt),
@@ -103,10 +107,13 @@ export function HistoryPageClient() {
           row.setting && t.measurements.settings[row.setting],
         ].filter(Boolean),
         action: (
-          <Link className={actionClass}
-            href={`/assessment?${new URLSearchParams({ child: measurements.child.id, measurement: row.id })}`}>
-            {t.measurements.predict}
-          </Link>
+          <>
+            <Link className={actionClass}
+              href={`/assessment?${new URLSearchParams({ child: measurements.child.id, measurement: row.id })}`}>
+              {t.measurements.predict}
+            </Link>
+            {row.editAction}
+          </>
         ),
         deleteAction: row.deleteAction,
       })) ?? []),
@@ -119,56 +126,33 @@ export function HistoryPageClient() {
             {t.history.title}
           </h1>
           <p className="text-sm text-text-secondary">{t.history.subtitle}</p>
-          <a href="/api/user/export" className="inline-block text-sm font-medium text-primary-700 hover:text-primary-800">
-            {t.history.exportCsv}
-          </a>
+          {child && (
+            <a href={`/api/user/export?${new URLSearchParams({ child: child.id })}`}
+              className="inline-block text-sm font-medium text-primary-700 hover:text-primary-800">
+              {t.history.exportCsv}
+            </a>
+          )}
         </header>
 
         {measurementForm}
         {loading && <p className="text-sm text-text-secondary">{t.history.loading}</p>}
         {error && <p className="text-sm text-danger-700">{error}</p>}
 
-        {growth && group && forecast && (
+        {child && observed.length > 0 && (
           <Card>
-            <div className="space-y-4">
-              <Field label={t.history.chartSubject}>
-                {({ id }) => (
-                  <Select id={id} value={groupKey} onChange={(event) => {
-                    setChartGroup(event.target.value);
-                    setChartPrediction("");
-                  }}>
-                    {[...groups].map(([key, rows]) => (
-                      <option key={key} value={key}>
-                        {rows[0].childName ?? t.history.chartUnlinked(dateLabel(rows[0]))}
-                      </option>
-                    ))}
-                  </Select>
-                )}
-              </Field>
-              {group.length > 1 && (
-                <Field label={t.history.chartPredictionDate}>
-                  {({ id }) => (
-                    <Select id={id} value={forecast.id} onChange={(event) => setChartPrediction(event.target.value)}>
-                      {group.map((row) => <option key={row.id} value={row.id}>{dateLabel(row)}</option>)}
-                    </Select>
-                  )}
-                </Field>
-              )}
-              <GrowthChart
-                key={forecast.id}
-                observed={growth.observed}
-                projectionStart={growth.projectionStart}
-                predicted={growth.predicted}
-                llmPredicted={growth.llmPredicted}
-                referenceBand={growth.referenceBand}
-                sex={forecast.sex}
-                labels={{
-                  ...t.results.chart,
-                  heightAxis: t.results.chart.heightAxis(heightUnitLabel(units, t)),
-                }}
-              />
-              {growth.predictionChange && <p className="text-sm text-text-secondary">{growth.predictionChange}</p>}
-            </div>
+            <GrowthChart
+              key={child.id}
+              observed={observed}
+              preserveObservedDates
+              projectionStart={growth?.projectionStart}
+              predicted={growth?.predicted}
+              llmPredicted={growth?.llmPredicted}
+              sex={child.sex}
+              labels={{
+                ...t.results.chart,
+                heightAxis: t.results.chart.heightAxis(heightUnitLabel(units, t)),
+              }}
+            />
           </Card>
         )}
 
@@ -176,7 +160,7 @@ export function HistoryPageClient() {
           <div className="rounded-lg border border-border bg-surface p-6 text-center">
             <p className="text-sm text-text-secondary">{t.history.empty}</p>
             <Link
-              href="/assessment"
+              href={child ? `/assessment?${new URLSearchParams({ child: child.id })}` : "/assessment"}
               className="mt-3 inline-block text-sm font-medium text-primary-700 hover:text-primary-800"
             >
               {t.history.runPrediction}

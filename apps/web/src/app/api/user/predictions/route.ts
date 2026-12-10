@@ -41,16 +41,32 @@ function toSummary(prediction: PredictionRow) {
   };
 }
 
-export async function GET() {
+export async function GET(request: Request) {
   const { user, errorResponse } = await requireDbUser();
   if (errorResponse) return errorResponse;
 
   try {
-    const { data, error } = await getSupabase()
+    const db = getSupabase();
+    const ownPredictions = () => db
       .from("Prediction")
       .select(SUMMARY_SELECT)
       .eq("userId", user.id)
-      .not("predHeightCm", "is", null)
+      .not("predHeightCm", "is", null);
+
+    if (new URL(request.url).searchParams.get("all") === "1") {
+      const rows: PredictionRow[] = [];
+      let afterId = "";
+      while (true) {
+        const { data, error } = await ownPredictions().gt("id", afterId).order("id").limit(500);
+        if (error) throw new Error(error.message);
+        if (!data.length) break;
+        rows.push(...(data as unknown as PredictionRow[]));
+        afterId = data[data.length - 1].id;
+      }
+      return NextResponse.json(rows.map(toSummary));
+    }
+
+    const { data, error } = await ownPredictions()
       .order("createdAt", { ascending: false })
       .limit(50);
 
@@ -73,16 +89,16 @@ export async function POST(request: Request) {
   if (errorResponse) return errorResponse;
 
   const body = (await request.json()) as PredictionSession;
-  const { inputs, result, llmResult, childId, measurementId } = body;
+  const { inputs, result, llmResult, childId, measurementId, savedPredictionId } = body;
 
   try {
     const supabase = getSupabase();
 
     let measurementContext = {};
-    if (measurementId && !childId) {
+    if (measurementId && !childId && !savedPredictionId) {
       return NextResponse.json({ error: "Child is required for a saved measurement" }, { status: 400 });
     }
-    if (childId) {
+    if (childId && !savedPredictionId) {
       const { data: child, error: childError } = await supabase
         .from("Child")
         .select("id,dateOfBirth,sex")
@@ -110,12 +126,7 @@ export async function POST(request: Request) {
       }
     }
 
-    const { data, error } = await supabase
-      .from("Prediction")
-      .insert({
-        ...measurementContext,
-        userId: user.id,
-        childId: childId ?? null,
+    const values = {
         sex: inputs.sex,
         heightCm: inputs.height_cm,
         weightKg: inputs.weight_kg,
@@ -133,15 +144,19 @@ export async function POST(request: Request) {
         llmModel: llmResult?.model ?? null,
         llmStatureBand: llmResult?.stature_band ?? null,
         llmGuidance: llmResult?.guidance ?? null,
-      })
-      .select(SUMMARY_SELECT)
-      .single();
+    };
+    const table = supabase.from("Prediction");
+    const query = savedPredictionId
+      ? table.update(values).eq("id", savedPredictionId).eq("userId", user.id).eq("kind", "prediction")
+      : table.insert({ ...values, ...measurementContext, userId: user.id, childId: childId ?? null });
+    const { data, error } = await query.select(SUMMARY_SELECT).maybeSingle();
 
     if (error) throw new Error(error.message);
+    if (!data) return NextResponse.json({ error: "Prediction not found" }, { status: 404 });
 
     return NextResponse.json(
       toSummary(data as unknown as PredictionRow),
-      { status: 201 },
+      { status: savedPredictionId ? 200 : 201 },
     );
   } catch (error) {
     console.error("Failed to save prediction:", error);

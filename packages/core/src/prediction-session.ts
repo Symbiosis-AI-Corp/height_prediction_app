@@ -10,13 +10,14 @@ export type PredictionSession = {
   llmError?: string | null;
   childId?: string | null;
   measurementId?: string;
+  savedPredictionId?: string;
   requestId?: string;
   pending?: "save" | "preview";
   savedToAccount?: boolean;
 };
 
 export function startPredictionSession(
-  session: Pick<PredictionSession, "inputs" | "result" | "childId" | "measurementId">,
+  session: Pick<PredictionSession, "inputs" | "result" | "childId" | "measurementId" | "savedPredictionId">,
   pending: NonNullable<PredictionSession["pending"]> = "save",
 ): PredictionSession {
   const next = { ...session, requestId: `${Date.now()}-${Math.random()}`, pending };
@@ -65,10 +66,10 @@ export function completePredictionSession(
     try {
       const row = await savePredictionToAccount(next);
       if (!row) {
-        await reportGuestPrediction(next);
+        if (!next.savedPredictionId) await reportGuestPrediction(next);
         return false;
       }
-      storeIfCurrent({ ...next, savedToAccount: true });
+      storeIfCurrent({ ...next, savedToAccount: true, savedPredictionId: row.id });
       return true;
     } catch {
       return false;

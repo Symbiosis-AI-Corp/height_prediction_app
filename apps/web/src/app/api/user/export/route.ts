@@ -1,5 +1,6 @@
 import { toIsoString } from "@notch/core";
 import { requireDbUser } from "@/lib/auth";
+import { getOwnedChild } from "@/lib/owned-child";
 import { getSupabase } from "@/lib/supabase";
 
 const PAGE_SIZE = 500;
@@ -36,25 +37,23 @@ async function readAll<T extends { id: string }>(
   }
 }
 
-export async function GET() {
+export async function GET(request: Request) {
   const { user, errorResponse } = await requireDbUser();
   if (errorResponse) return errorResponse;
+  const childId = new URL(request.url).searchParams.get("child");
+  if (!childId) return Response.json({ error: "Child is required" }, { status: 400 });
 
   try {
-    const db = getSupabase();
-    const [children, history] = await Promise.all([
-      readAll(afterId => db.from("Child")
-        .select("id,displayName,sex,dateOfBirth,createdAt,motherHeightCm,fatherHeightCm,ethnicities")
-        .eq("userId", user.id).is("deletedAt", null)
-        .gt("id", afterId).order("id").limit(PAGE_SIZE)),
-      readAll(afterId => db.from("Prediction")
-        .select("id,childId,kind,sex,createdAt,measuredOn,timeOfDay,setting,heightCm,weightKg,currentAgeYears,targetAgeYears,predHeightCm,llmPredHeightCm,predWeightKg,predBmi,motherHeightCm,fatherHeightCm,modelVersion")
-        .eq("userId", user.id)
-        .gt("id", afterId).order("id").limit(PAGE_SIZE)),
-    ]);
+    const child = await getOwnedChild(user.id, childId);
+    if (!child) return Response.json({ error: "Child not found" }, { status: 404 });
 
-    const childNames = new Map(children.map(child => [child.id, child.displayName]));
-    const rows: CsvRow[] = children.map(child => ({
+    const db = getSupabase();
+    const history = await readAll(afterId => db.from("Prediction")
+      .select("id,childId,kind,sex,createdAt,measuredOn,timeOfDay,setting,heightCm,weightKg,currentAgeYears,targetAgeYears,predHeightCm,llmPredHeightCm,predWeightKg,predBmi,motherHeightCm,fatherHeightCm,modelVersion")
+      .eq("userId", user.id).eq("childId", child.id)
+      .gt("id", afterId).order("id").limit(PAGE_SIZE));
+
+    const rows: CsvRow[] = [{
       record_type: "child",
       record_id: child.id,
       child_id: child.id,
@@ -65,14 +64,14 @@ export async function GET() {
       mother_height_cm: child.motherHeightCm,
       father_height_cm: child.fatherHeightCm,
       ethnicities: child.ethnicities?.join("; "),
-    }));
+    }];
 
     for (const row of history) {
       rows.push({
         record_type: row.kind,
         record_id: row.id,
         child_id: row.childId,
-        child_name: row.childId ? childNames.get(row.childId) : undefined,
+        child_name: child.displayName,
         sex: row.sex,
         created_at_utc: toIsoString(row.createdAt),
         measured_on: row.measuredOn?.slice(0, 10),

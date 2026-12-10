@@ -15,6 +15,14 @@ Logged-in users can save predictions to a personal history. Guests can still run
 | `NEXT_PUBLIC_CLERK_SIGN_IN_URL` | `/sign-in` |
 | `NEXT_PUBLIC_CLERK_SIGN_UP_URL` | `/sign-up` |
 
+### iOS social sign-in
+
+Use the Clerk instance selected by the iOS release's `EXPO_PUBLIC_CLERK_PUBLISHABLE_KEY`.
+
+- **Google.** Enable Google for sign-up and sign-in in that instance, with production Google OAuth credentials. The iOS app uses the same browser SSO flow as Android. Allow the app's `heightmaxxing://sign-in` redirect in Clerk's native application settings and use Clerk's Google OAuth callback in the Google Cloud web OAuth client.
+- **Apple.** Enable Sign in with Apple on the Apple Developer identifier for `ai.heightmaxxing.app`. Register the same bundle ID and its Apple **App ID Prefix** under Clerk's **Native applications**, then enable Apple for sign-up and sign-in. The native flow uses the app identifier and Apple identity token. An Apple Services ID and web OAuth key are needed separately if you enable Apple's hosted browser flow.
+- Create a new iOS build with the manual **CI and Expo release** workflow, selecting **ios**. On a physical iPhone in TestFlight, check new and returning accounts for both providers, Apple Hide My Email, cancellation, and the existing email flow. For a new account, verify onboarding and confirm saved history opens under the expected account.
+
 ## 2. Postgres (saved predictions)
 
 Use **Vercel Postgres**, **Neon**, or **Supabase**.

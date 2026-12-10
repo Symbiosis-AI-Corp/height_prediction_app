@@ -25,6 +25,7 @@ import {
 type PredictionResultsProps = {
   session: PredictionSession;
   savedToAccount?: boolean;
+  saving?: boolean;
   /**
    * Earlier measurements for this child, if any, so the chart shows a real
    * trajectory rather than a single point. Optional: guests and first-time
@@ -37,13 +38,18 @@ type PredictionResultsProps = {
 export function PredictionResults({
   session,
   savedToAccount = false,
+  saving = false,
   history = [],
 }: PredictionResultsProps) {
   const t = useTranslations();
   const { units } = useUnits();
   const { inputs, result, llmResult, llmError } = session;
   const currentBmi = calculateBmi(inputs.weight_kg, inputs.height_cm);
-  const editHref = `/assessment?${inputsToSearchParams(inputs)}`;
+  const editParams = new URLSearchParams(inputsToSearchParams(inputs));
+  if (session.childId) editParams.set("child", session.childId);
+  if (session.savedPredictionId) editParams.set("edit", session.savedPredictionId);
+  else if (session.measurementId) editParams.set("measurement", session.measurementId);
+  const editHref = `/assessment?${editParams}`;
 
   // The measurement behind this prediction is always plotted; prior ones are
   // added when available. dedupeByAge in the chart collapses repeats.
@@ -373,11 +379,11 @@ export function PredictionResults({
         </p>
 
         <div className="flex flex-col gap-3 sm:flex-row">
-          <Link href={editHref} className="flex-1">
+          {!saving && <Link href={editHref} className="flex-1">
             <Button variant="secondary" size="lg" fullWidth>
               {t.results.editInputs}
             </Button>
-          </Link>
+          </Link>}
           <Link href="/assessment" className="flex-1">
             <Button size="lg" fullWidth>
               {t.results.newPrediction}

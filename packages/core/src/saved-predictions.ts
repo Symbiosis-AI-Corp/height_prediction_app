@@ -77,8 +77,8 @@ export async function reportGuestPrediction(
   }
 }
 
-export async function fetchPredictionHistory(): Promise<SavedPredictionSummary[]> {
-  const res = await apiFetch("/api/user/predictions");
+export async function fetchPredictionHistory(all = false): Promise<SavedPredictionSummary[]> {
+  const res = await apiFetch(all ? "/api/user/predictions?all=1" : "/api/user/predictions");
   if (res.status === 401) return [];
   if (!res.ok) throw new GenericRequestError("GET /predictions failed", res.status);
   return res.json();
@@ -124,5 +124,5 @@ export function sessionFromSaved(
         }
       : null;
 
-  return { inputs, result, llmResult, llmError: null, childId: detail.childId };
+  return { inputs, result, llmResult, llmError: null, childId: detail.childId, savedPredictionId: detail.id };
 }

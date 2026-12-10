@@ -32,8 +32,10 @@ export type GrowthChartLabels = {
 type GrowthChartProps = {
   /** Measured heights, in any order. Deduped and sorted internally. */
   observed: ChartPoint[];
+  /** Keep observations on distinct calendar days even when rounded ages match. */
+  preserveObservedDates?: boolean;
   projectionStart?: ChartPoint;
-  predicted: ChartPoint;
+  predicted?: ChartPoint;
   llmPredicted?: ChartPoint | null;
   /** The model's calibrated interval at the target age, in the same unit as
    *  every other height here. Absent for models that do not report one. */
@@ -68,6 +70,7 @@ const PADDING = { top: 16, right: 20, bottom: 24, left: 42 };
  */
 export function GrowthChart({
   observed,
+  preserveObservedDates = false,
   projectionStart,
   predicted,
   llmPredicted,
@@ -79,8 +82,10 @@ export function GrowthChart({
   const { t, locale } = useI18n();
   const { units } = useUnits();
   const [activeAge, setActiveAge] = useState<number | null>(null);
-  const points = dedupeByAge(observed);
-  const edges: ChartPoint[] = predictedRange
+  const points = preserveObservedDates
+    ? [...new Map(observed.map(point => [point.ageYears, point])).values()].sort((a, b) => a.ageYears - b.ageYears)
+    : dedupeByAge(observed);
+  const edges: ChartPoint[] = predicted && predictedRange
     ? [
         { ageYears: predicted.ageYears, heightCm: predictedRange.low },
         { ageYears: predicted.ageYears, heightCm: predictedRange.high },
@@ -90,14 +95,14 @@ export function GrowthChart({
   const all = [
     ...points,
     ...(projectionStart ? [projectionStart] : []),
-    predicted,
+    ...(predicted ? [predicted] : []),
     ...(llmPredicted ? [llmPredicted] : []),
     ...edges,
     ...(referenceBand ? [...referenceBand.upper, ...referenceBand.lower] : []),
   ];
   const scales = buildScales(all, { ...VIEW, padding: PADDING });
 
-  const last = projectionStart ?? points[points.length - 1] ?? predicted;
+  const last = projectionStart ?? points[points.length - 1] ?? predicted ?? llmPredicted;
   const observedPath = points.length > 1 ? linePath(points, scales) : null;
 
   // Follows a typical growth shape between the measurement and the prediction
@@ -107,11 +112,12 @@ export function GrowthChart({
   // Both edges of the interval follow the same curve as the central estimate,
   // anchored to the interval's ends instead of the point prediction.
   const curveTo = (target: ChartPoint) => {
+    if (!last) return [];
     const curve = growthProjection(last, target, sex);
     return curve.length ? curve : [last, target];
   };
-  const projection = curveTo(predicted);
-  const rangeArea = predictedRange
+  const projection = predicted ? curveTo(predicted) : [];
+  const rangeArea = edges.length > 0
     ? bandPath(curveTo(edges[1]), curveTo(edges[0]), scales)
     : null;
 
@@ -120,8 +126,8 @@ export function GrowthChart({
   const selected = activeAge != null && ages.includes(activeAge) ? activeAge : null;
   const markers = selected == null ? [] : [
     { label: labels.observed, color: "var(--color-primary-700)", height: points.find((p) => p.ageYears === selected)?.heightCm },
-    { label: labels.predicted, color: "var(--color-primary-600)", height: selected === last.ageYears ? undefined : heightAlongPath(projection, selected) },
-    { label: labels.llmPredicted, color: "var(--color-accent-600)", height: selected === last.ageYears ? undefined : heightAlongPath(llmProjection, selected) },
+    { label: labels.predicted, color: "var(--color-primary-600)", height: selected === last?.ageYears ? undefined : heightAlongPath(projection, selected) },
+    { label: labels.llmPredicted, color: "var(--color-accent-600)", height: selected === last?.ageYears ? undefined : heightAlongPath(llmProjection, selected) },
   ];
   const format = new Intl.NumberFormat(locale, { maximumFractionDigits: 1 });
   const values = markers.flatMap(({ label, height }) =>
@@ -222,7 +228,7 @@ export function GrowthChart({
 
         {/* Projection: measurement to the model's target, following a typical
             growth shape. Dashed so it reads as an estimate, not recorded data. */}
-        <path
+        {projection.length > 0 && <path
           d={linePath(projection, scales)}
           fill="none"
           stroke="var(--color-primary-500)"
@@ -230,7 +236,7 @@ export function GrowthChart({
           strokeDasharray="5 4"
           strokeLinecap="round"
           strokeLinejoin="round"
-        />
+        />}
 
         {llmProjection.length > 0 && (
           <path
@@ -267,14 +273,14 @@ export function GrowthChart({
 
         {/* Predictions get a ring rather than a filled dot, so measured and
             estimated points are distinguishable without relying on colour. */}
-        <circle
+        {predicted && <circle
           cx={scales.x(predicted.ageYears)}
           cy={scales.y(predicted.heightCm)}
           r={6}
           fill="var(--color-surface)"
           stroke="var(--color-primary-600)"
           strokeWidth={3}
-        />
+        />}
 
         {llmPredicted && (
           <circle
@@ -313,11 +319,11 @@ export function GrowthChart({
 
       <div className="flex flex-wrap items-center gap-x-4 gap-y-1.5">
         <LegendItem color="var(--color-primary-700)" label={labels.observed} />
-        <LegendItem
+        {predicted && <LegendItem
           color="var(--color-primary-600)"
           label={labels.predicted}
           ring
-        />
+        />}
         {llmPredicted && (
           <LegendItem
             color="var(--color-accent-600)"

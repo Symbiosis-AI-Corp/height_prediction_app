@@ -147,7 +147,7 @@ export function PredictionForm() {
   const measurementId = params.get("measurement");
   return measurementId ? (
     <MeasurementPredictionForm key={`${childId}:${measurementId}`} childId={childId} id={measurementId} />
-  ) : <PredictionFormFields />;
+  ) : <PredictionFormFields key={params.get("edit") ?? childId ?? "new"} />;
 }
 
 function MeasurementPredictionForm({ childId, id }: { childId: string | null; id: string }) {
@@ -172,6 +172,7 @@ function MeasurementPredictionForm({ childId, id }: { childId: string | null; id
 
 function PredictionFormFields({ measurement }: { measurement?: ChildMeasurement }) {
   const searchParams = useSearchParams();
+  const savedPredictionId = searchParams.get("edit") ?? undefined;
   const { locale, t } = useI18n();
   const localeEthnicities = getLocalePredictionEthnicities(locale);
   const { units } = useUnits();
@@ -200,7 +201,7 @@ function PredictionFormFields({ measurement }: { measurement?: ChildMeasurement 
     measurement?.heightCm ?? readNumber(searchParams, "height_cm", DEFAULTS.height_cm),
   );
   const [weightKg, setWeightKg] = useState(() =>
-    measurement ? 0 : readNumber(searchParams, "weight_kg", DEFAULTS.weight_kg),
+    readNumber(searchParams, "weight_kg", measurement ? 0 : DEFAULTS.weight_kg),
   );
   const [motherHeight, setMotherHeight] = useState(() => {
     const value = readOptionalNumber(searchParams, "mother_height_cm");
@@ -262,6 +263,8 @@ function PredictionFormFields({ measurement }: { measurement?: ChildMeasurement 
   const ageBreakdown = dobIsUsable
     ? ageBreakdownFromDateOfBirth(dateOfBirth)
     : age;
+  const profileAge = measurementAge ?? (!savedPredictionId && selectedChild
+    ? ageBreakdownFromDateOfBirth(selectedChild.dateOfBirth) : ageBreakdown);
 
   useEffect(() => {
     fetchChildren()
@@ -286,14 +289,14 @@ function PredictionFormFields({ measurement }: { measurement?: ChildMeasurement 
    * keystroke, which is what lets a user clear a field and have it stay clear.
    */
   useEffect(() => {
-    if (!parentDefaults) return;
+    if (!parentDefaults || savedPredictionId) return;
     setMotherHeight((prev) => prev || toField(parentDefaults.motherHeightCm));
     setFatherHeight((prev) => prev || toField(parentDefaults.fatherHeightCm));
     setMotherWeight((prev) => prev || toField(parentDefaults.motherWeightKg));
     setFatherWeight((prev) => prev || toField(parentDefaults.fatherWeightKg));
     // Same rule for the family's ethnicities: fill only an empty selection.
     setEthnicities((prev) => (prev.length > 0 ? prev : parentDefaults.ethnicities));
-  }, [parentDefaults]);
+  }, [parentDefaults, savedPredictionId]);
 
   /**
    * Applies a child's own fields on selection, and only then.
@@ -311,6 +314,7 @@ function PredictionFormFields({ measurement }: { measurement?: ChildMeasurement 
     }
     if (appliedChildIdRef.current === selectedChild.id) return;
     appliedChildIdRef.current = selectedChild.id;
+    if (savedPredictionId) return;
 
     applyChildProfile(selectedChild, {
       setSex,
@@ -319,7 +323,7 @@ function PredictionFormFields({ measurement }: { measurement?: ChildMeasurement 
       setAge,
       setEthnicities,
     });
-  }, [selectedChild]);
+  }, [selectedChild, savedPredictionId]);
 
   /**
    * Resolves the parent heights a child's prediction should use.
@@ -332,12 +336,16 @@ function PredictionFormFields({ measurement }: { measurement?: ChildMeasurement 
    */
   useEffect(() => {
     if (!selectedChild) return;
+    if (savedPredictionId) {
+      setEthnicities(resolveEthnicities(selectedChild, parentDefaults));
+      return;
+    }
     applyResolvedParents(selectedChild, parentDefaults, {
       setMotherHeight,
       setFatherHeight,
       setEthnicities,
     });
-  }, [selectedChild, parentDefaults]);
+  }, [selectedChild, parentDefaults, savedPredictionId]);
 
   function toggleEthnicity(value: EthnicityValue) {
     setEthnicities((prev) =>
@@ -444,7 +452,7 @@ function PredictionFormFields({ measurement }: { measurement?: ChildMeasurement 
     };
 
     try {
-      if (selectedChildId) {
+      if (selectedChildId && !savedPredictionId) {
         const profileChanged =
           (motherHeightCm != null &&
             fatherHeightCm != null &&
@@ -479,6 +487,7 @@ function PredictionFormFields({ measurement }: { measurement?: ChildMeasurement 
         result,
         childId: selectedChildId || null,
         measurementId: measurement?.id,
+        savedPredictionId,
       });
 
       window.location.assign(`/results?${inputsToSearchParams(inputs)}`);
@@ -522,7 +531,7 @@ function PredictionFormFields({ measurement }: { measurement?: ChildMeasurement 
       </PredictionIntro>
 
       <form onSubmit={handleSubmit} className="flex min-w-0 flex-col gap-4">
-        {!measurement && <SignedIn>
+        {!measurement && !savedPredictionId && <SignedIn>
           <Section
             title={t.form.childProfileLegend}
             description={
@@ -574,8 +583,8 @@ function PredictionFormFields({ measurement }: { measurement?: ChildMeasurement 
                   {t.form.bornAndAge(
                     formatDateOfBirth(selectedChild.dateOfBirth, locale),
                     t.common.ageYearsMonths(
-                      (measurementAge ?? ageBreakdownFromDateOfBirth(selectedChild.dateOfBirth)).years,
-                      (measurementAge ?? ageBreakdownFromDateOfBirth(selectedChild.dateOfBirth)).months,
+                      profileAge.years,
+                      profileAge.months,
                     ),
                   )}
                 </span>

@@ -34,6 +34,11 @@ export function formatMeasurementDate(date: string, locale: string): string {
     .format(new Date(`${date}T00:00:00Z`));
 }
 
+/** Unlike prediction input ages, logged measurements retain day-level precision. */
+export function ageAtMeasurement(dateOfBirth: string, measuredOn: string): number {
+  return (Date.parse(measuredOn) - Date.parse(dateOfBirth.slice(0, 10))) / (365.2425 * 86_400_000);
+}
+
 export async function fetchMeasurements(childId: string): Promise<ChildMeasurement[]> {
   const res = await apiFetch(`/api/user/children/${encodeURIComponent(childId)}/measurements`);
   if (!res.ok) throw new GenericRequestError("GET /measurements failed", res.status);
@@ -47,13 +52,14 @@ export async function fetchMeasurement(childId: string, id: string): Promise<Chi
   return res.json();
 }
 
-export async function saveMeasurement(childId: string, input: MeasurementInput): Promise<ChildMeasurement> {
-  const res = await apiFetch(`/api/user/children/${encodeURIComponent(childId)}/measurements`, {
-    method: "POST",
+export async function saveMeasurement(childId: string, input: MeasurementInput, id?: string): Promise<ChildMeasurement> {
+  const query = id ? `?${new URLSearchParams({ id })}` : "";
+  const res = await apiFetch(`/api/user/children/${encodeURIComponent(childId)}/measurements${query}`, {
+    method: id ? "PATCH" : "POST",
     headers: { "Content-Type": "application/json" },
     body: JSON.stringify(input),
   });
-  if (!res.ok) throw new GenericRequestError("POST /measurements failed", res.status);
+  if (!res.ok) throw new GenericRequestError("Saving measurement failed", res.status);
   return res.json();
 }
 
