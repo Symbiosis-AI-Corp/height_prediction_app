@@ -2,7 +2,7 @@ import { NextResponse } from "next/server";
 
 import type { PredictionSession } from "@notch/core";
 import { requireDbUser } from "@/lib/auth";
-import { ageYearsFromDateOfBirth, toIsoString } from "@notch/core";
+import { ageYearsFromDateOfBirth, isPredictionInterval, toIsoString } from "@notch/core";
 import { getSupabase } from "@/lib/supabase";
 
 type PredictionRow = {
@@ -13,6 +13,7 @@ type PredictionRow = {
   targetAgeYears: number;
   heightCm: number;
   predHeightCm: number;
+  heightInterval?: unknown;
   llmPredHeightCm: number | null;
   childId: string | null;
   child: { displayName: string } | null;
@@ -23,6 +24,11 @@ type PredictionRow = {
 // foreign key and returns it as `child`, matching Prisma's old `include` shape.
 const SUMMARY_SELECT =
   "id, createdAt, sex, currentAgeYears, targetAgeYears, heightCm, predHeightCm, llmPredHeightCm, childId, child:Child(displayName)";
+const SUMMARY_WITH_INTERVAL = `${SUMMARY_SELECT}, heightInterval`;
+
+function missingHeightInterval(error: { code: string; message: string } | null) {
+  return error && (error.code === "42703" || error.code === "PGRST204") && error.message.includes("heightInterval");
+}
 
 function toSummary(prediction: PredictionRow) {
   return {
@@ -35,6 +41,7 @@ function toSummary(prediction: PredictionRow) {
     // chart can plot observed points, not just predicted ones.
     heightCm: prediction.heightCm,
     predHeightCm: prediction.predHeightCm,
+    heightInterval: isPredictionInterval(prediction.heightInterval) ? prediction.heightInterval : null,
     llmPredHeightCm: prediction.llmPredHeightCm,
     childId: prediction.childId,
     childName: prediction.child?.displayName ?? null,
@@ -47,34 +54,35 @@ export async function GET(request: Request) {
 
   try {
     const db = getSupabase();
-    const ownPredictions = () => db
-      .from("Prediction")
-      .select(SUMMARY_SELECT)
-      .eq("userId", user.id)
-      .not("predHeightCm", "is", null);
+    const all = new URL(request.url).searchParams.get("all") === "1";
+    let includeInterval = true;
+    const readPage = (afterId: string) => {
+      const query = db
+        .from("Prediction")
+        .select(includeInterval ? SUMMARY_WITH_INTERVAL : SUMMARY_SELECT)
+        .eq("userId", user.id)
+        .not("predHeightCm", "is", null);
+      return all ? query.gt("id", afterId).order("id").limit(500)
+        : query.order("createdAt", { ascending: false }).limit(50);
+    };
 
-    if (new URL(request.url).searchParams.get("all") === "1") {
-      const rows: PredictionRow[] = [];
-      let afterId = "";
-      while (true) {
-        const { data, error } = await ownPredictions().gt("id", afterId).order("id").limit(500);
-        if (error) throw new Error(error.message);
-        if (!data.length) break;
-        rows.push(...(data as unknown as PredictionRow[]));
-        afterId = data[data.length - 1].id;
+    const rows: PredictionRow[] = [];
+    let afterId = "";
+    while (true) {
+      const page = await readPage(afterId);
+      if (includeInterval && missingHeightInterval(page.error)) {
+        includeInterval = false;
+        continue;
       }
-      return NextResponse.json(rows.map(toSummary));
+      if (page.error) throw new Error(page.error.message);
+      const pageRows = page.data as unknown as PredictionRow[];
+      if (!pageRows.length) break;
+      rows.push(...pageRows);
+      if (!all) break;
+      afterId = pageRows[pageRows.length - 1].id;
     }
 
-    const { data, error } = await ownPredictions()
-      .order("createdAt", { ascending: false })
-      .limit(50);
-
-    if (error) throw new Error(error.message);
-
-    return NextResponse.json(
-      (data as unknown as PredictionRow[]).map(toSummary),
-    );
+    return NextResponse.json(rows.map(toSummary));
   } catch (error) {
     console.error("Failed to list predictions:", error);
     return NextResponse.json(
@@ -145,11 +153,18 @@ export async function POST(request: Request) {
         llmStatureBand: llmResult?.stature_band ?? null,
         llmGuidance: llmResult?.guidance ?? null,
     };
-    const table = supabase.from("Prediction");
-    const query = savedPredictionId
-      ? table.update(values).eq("id", savedPredictionId).eq("userId", user.id).eq("kind", "prediction")
-      : table.insert({ ...values, ...measurementContext, userId: user.id, childId: childId ?? null });
-    const { data, error } = await query.select(SUMMARY_SELECT).maybeSingle();
+    const heightInterval = isPredictionInterval(result.intervals?.height) ? result.intervals.height : null;
+    const save = (includeInterval: boolean) => {
+      const fields = includeInterval ? { ...values, heightInterval } : values;
+      const table = supabase.from("Prediction");
+      const query = savedPredictionId
+        ? table.update(fields).eq("id", savedPredictionId).eq("userId", user.id).eq("kind", "prediction")
+        : table.insert({ ...fields, ...measurementContext, userId: user.id, childId: childId ?? null });
+      return query.select(includeInterval ? SUMMARY_WITH_INTERVAL : SUMMARY_SELECT).maybeSingle();
+    };
+    // A missing column rejects the entire write, so retrying without it cannot duplicate a prediction.
+    const saveResult = await save(true);
+    const { data, error } = missingHeightInterval(saveResult.error) ? await save(false) : saveResult;
 
     if (error) throw new Error(error.message);
     if (!data) return NextResponse.json({ error: "Prediction not found" }, { status: 404 });

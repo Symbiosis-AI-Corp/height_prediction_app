@@ -17,12 +17,12 @@ type MeasurementList = {
   records: (ChildMeasurement & { editAction: ReactNode; deleteAction: ReactNode })[];
 };
 
-type RenderHistory = (form: ReactNode, measurements?: MeasurementList) => ReactNode;
+type RenderHistory = (form: ReactNode, selection?: MeasurementList | "guest") => ReactNode;
 
 export function MeasurementHistory({ renderHistory }: { renderHistory: RenderHistory }) {
   const { t } = useI18n();
   const [children, setChildren] = useState<ChildProfile[] | null>(null);
-  const [childId, setChildId] = useState("");
+  const [selectedId, setSelectedId] = useState<string | null>(null);
   const [failed, setFailed] = useState(false);
   const [attempt, setAttempt] = useState(0);
 
@@ -34,7 +34,6 @@ export function MeasurementHistory({ renderHistory }: { renderHistory: RenderHis
     return () => { active = false; };
   }, [attempt]);
 
-  const child = children?.find(item => item.id === childId) ?? children?.[0];
   const card = (content: ReactNode) => (
     <Card>
       <section className="space-y-4">
@@ -44,37 +43,46 @@ export function MeasurementHistory({ renderHistory }: { renderHistory: RenderHis
     </Card>
   );
 
-  if (child && children) {
-    return (
-      <ChildMeasurements
-        key={child.id}
-        child={child}
-        renderHistory={(form, measurements) => renderHistory(card(
-          <>
-            <Field label={t.measurements.child}>
-              {({ id }) => <Select id={id} value={child.id} onChange={event => setChildId(event.target.value)}>
-                {children.map(item => <option key={item.id} value={item.id}>{item.displayName}</option>)}
-              </Select>}
-            </Field>
-            {form}
-          </>,
-        ), measurements)}
-      />
-    );
-  }
-
-  return renderHistory(card(failed ? (
+  if (failed) return renderHistory(card(
     <div role="alert" className="space-y-2">
       <p>{t.measurements.loadFailed}</p>
       <Button variant="secondary" onClick={() => { setFailed(false); setAttempt(attempt + 1); }}>
         {t.measurements.retry}
       </Button>
     </div>
-  ) : children === null ? (
+  ));
+  if (children === null) return renderHistory(card(
     <p className="text-sm text-text-secondary">{t.history.loading}</p>
-  ) : (
-    <Link href="/children/new" className="text-sm text-primary-700 underline">{t.measurements.addChild}</Link>
-  )));
+  ));
+
+  // The empty option represents predictions saved without a child profile.
+  const child = selectedId === "" ? undefined : children.find(item => item.id === selectedId) ?? children[0];
+  const selector = (
+    <Field label={t.measurements.child}>
+      {({ id }) => <Select id={id} value={child?.id ?? ""} onChange={event => setSelectedId(event.target.value)}>
+        {children.map(item => <option key={item.id} value={item.id}>{item.displayName}</option>)}
+        <option value="">{t.history.guestPredictions}</option>
+      </Select>}
+    </Field>
+  );
+
+  if (!child) {
+    return renderHistory(card(
+      <>
+        {selector}
+        <Button type="button" disabled>{t.measurements.save}</Button>
+        {children.length === 0 && (
+          <Link href="/children/new" className="block text-sm text-primary-700 underline">{t.measurements.addChild}</Link>
+        )}
+      </>,
+    ), "guest");
+  }
+
+  return (
+    <ChildMeasurements key={child.id} child={child} renderHistory={(form, measurements) =>
+      renderHistory(card(<>{selector}{form}</>), measurements)}
+    />
+  );
 }
 
 function ChildMeasurements({ child, renderHistory }: { child: ChildProfile; renderHistory: RenderHistory }) {

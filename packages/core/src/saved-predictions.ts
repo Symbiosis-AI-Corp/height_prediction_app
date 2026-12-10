@@ -1,4 +1,4 @@
-import type { LlmPredictResponse, PredictRequest, PredictResponse } from "./api";
+import type { LlmPredictResponse, PredictRequest, PredictResponse, PredictionInterval } from "./api";
 import { isStatureBand } from "./api";
 import type { PredictionSession } from "./prediction-session";
 import { GenericRequestError } from "./request-error";
@@ -13,6 +13,7 @@ export type SavedPredictionSummary = {
   /** Measured height at currentAgeYears — the observed point for the chart. */
   heightCm: number;
   predHeightCm: number;
+  heightInterval?: PredictionInterval | null;
   llmPredHeightCm: number | null;
   childId: string | null;
   childName: string | null;
@@ -103,6 +104,7 @@ export function sessionFromSaved(
     pred_bmi: detail.predBmi,
     target_age_years: detail.targetAgeYears,
     model_version: detail.modelVersion,
+    ...(detail.heightInterval ? { intervals: { height: detail.heightInterval } } : {}),
   };
 
   const llmResult: LlmPredictResponse | null =

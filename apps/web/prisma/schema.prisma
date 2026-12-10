@@ -108,6 +108,7 @@ model Prediction {
   fatherHeightCm  Float?
 
   predHeightCm    Float?
+  heightInterval  Json?
   predWeightKg    Float?
   predBmi         Float?
   modelVersion    String?

@@ -29,14 +29,21 @@ export type PredictionInterval = {
   confidence: number;
 };
 
+export function isPredictionInterval(value: unknown): value is PredictionInterval {
+  if (!value || typeof value !== "object") return false;
+  const { low, high, confidence } = value as Partial<PredictionInterval>;
+  return typeof low === "number" && Number.isFinite(low) &&
+    typeof high === "number" && Number.isFinite(high) && low <= high &&
+    typeof confidence === "number" && confidence > 0 && confidence <= 1;
+}
+
 export type PredictResponse = {
   pred_height_cm: number;
   pred_weight_kg: number;
   pred_bmi: number;
   target_age_years: number;
   model_version: string;
-  /** Conformal ranges from the serving model. Absent on older models, and on
-   *  any prediction reloaded from the account — there is no column for them. */
+  /** Conformal ranges from the serving model. Absent on older models and predictions saved before ranges were stored. */
   intervals?: {
     height?: PredictionInterval;
     weight?: PredictionInterval;

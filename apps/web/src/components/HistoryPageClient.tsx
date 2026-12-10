@@ -12,6 +12,7 @@ import {
   heightUnitLabel,
   measurementDate,
   savedGrowthChartData,
+  statureReferenceBand,
   type SavedPredictionSummary,
 } from "@notch/core";
 import { useI18n } from "@/lib/i18n/context";
@@ -49,21 +50,31 @@ export function HistoryPageClient() {
   const actionClass = "text-xs font-medium text-primary-700 hover:text-primary-800";
   const deleteClass = "text-xs text-text-muted hover:text-danger-600 disabled:opacity-50";
 
-  return <MeasurementHistory renderHistory={(measurementForm, measurements) => {
+  return <MeasurementHistory renderHistory={(measurementForm, selection) => {
+    const measurements = selection === "guest" ? undefined : selection;
     const child = measurements?.child;
-    const childPredictions = child ? predictions.filter(row => row.childId === child.id) : [];
-    const growth = child && childPredictions.length
-      ? savedGrowthChartData(childPredictions, child.sex, { units, t })
+    const selectedPredictions = child
+      ? predictions.filter(row => row.childId === child.id)
+      : selection === "guest" ? predictions.filter(row => row.childId == null) : [];
+    const measured = measurements?.records.toReversed().map(row => ({
+      ageYears: ageAtMeasurement(measurements.child.dateOfBirth, row.measuredOn),
+      heightCm: row.heightCm,
+    })) ?? [];
+    const growth = child && selectedPredictions.length
+      ? savedGrowthChartData(selectedPredictions, child.sex, { units, t, measurements: measured })
       : null;
-    const observed = [
-      ...(growth?.observed ?? []),
-      ...(measurements?.records.toReversed().map(row => ({
-        ageYears: ageAtMeasurement(measurements.child.dateOfBirth, row.measuredOn),
-        heightCm: heightInDisplayUnit(row.heightCm, units),
-      })) ?? []),
-    ];
+    const convertHeight = (point: (typeof measured)[number]) => ({
+      ...point, heightCm: heightInDisplayUnit(point.heightCm, units),
+    });
+    const observed = growth?.observed ?? measured.map(convertHeight);
+    const measuredBand = !growth && child && measured.length
+      ? statureReferenceBand(child.sex, Math.min(...measured.map(p => p.ageYears)), Math.max(...measured.map(p => p.ageYears)))
+      : null;
+    const referenceBand = growth?.referenceBand ?? (measuredBand
+      ? { upper: measuredBand.upper.map(convertHeight), lower: measuredBand.lower.map(convertHeight) }
+      : null);
     const entries = [
-      ...childPredictions.map(prediction => ({
+      ...selectedPredictions.map(prediction => ({
         key: `prediction-${prediction.id}`,
         day: measurementDate(new Date(prediction.createdAt)),
         timestamp: Date.parse(prediction.createdAt),
@@ -146,17 +157,22 @@ export function HistoryPageClient() {
               preserveObservedDates
               projectionStart={growth?.projectionStart}
               predicted={growth?.predicted}
+              predictedRange={growth?.predictedRange}
+              referenceBand={referenceBand}
               llmPredicted={growth?.llmPredicted}
               sex={child.sex}
               labels={{
                 ...t.results.chart,
                 heightAxis: t.results.chart.heightAxis(heightUnitLabel(units, t)),
+                range: growth?.predictedRange
+                  ? t.results.predictedRangeLabel(growth.predictedRange.confidence)
+                  : undefined,
               }}
             />
           </Card>
         )}
 
-        {!loading && !error && entries.length === 0 && (
+        {selection && !loading && !error && entries.length === 0 && (
           <div className="rounded-lg border border-border bg-surface p-6 text-center">
             <p className="text-sm text-text-secondary">{t.history.empty}</p>
             <Link

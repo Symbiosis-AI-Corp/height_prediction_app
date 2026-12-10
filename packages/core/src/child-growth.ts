@@ -1,4 +1,5 @@
 import { formatAgeYears } from "./age";
+import type { PredictionInterval } from "./api";
 import { heightAlongPath, type ChartPoint } from "./design/chart";
 import { growthProjection } from "./design/growth-curve";
 import type { Dictionary } from "./i18n/dictionaries";
@@ -25,6 +26,7 @@ export type ChildGrowthChartData = {
   /** Its LLM estimate, when that prediction had one. */
   llmPredicted: ChartPoint | null;
   referenceBand: { upper: ChartPoint[]; lower: ChartPoint[] } | null;
+  predictedRange: PredictionInterval | null;
   /** How many measurements the chart is built from. */
   measurementCount: number;
 };
@@ -57,7 +59,7 @@ export function groupGrowthHistory(rows: SavedPredictionSummary[]): Map<string, 
 export function savedGrowthChartData(
   rows: SavedPredictionSummary[],
   sex: number,
-  { units, t }: { units: UnitSystem; t: Dictionary },
+  { units, t, measurements = [] }: { units: UnitSystem; t: Dictionary; measurements?: ChartPoint[] },
   predictionId?: string,
 ): ChildGrowthChartData {
   const latest = rows.find((row) => row.id === predictionId)
@@ -79,6 +81,7 @@ export function savedGrowthChartData(
   const observedCm = [...rows]
     .sort((a, b) => a.createdAt.localeCompare(b.createdAt))
     .map((row) => ({ ageYears: row.currentAgeYears, heightCm: row.heightCm }))
+    .concat(measurements)
     .sort((a, b) => a.ageYears - b.ageYears);
   const projectionStart = { ageYears: latest.currentAgeYears, heightCm: latest.heightCm };
   const chartEndpoint = (heightCm: number): ChartPoint => {
@@ -90,6 +93,7 @@ export function savedGrowthChartData(
     return { ageYears: ADULT_PREDICTION_AGE, heightCm: heightAtLimit ?? projectionStart.heightCm };
   };
   const predicted = chartEndpoint(latest.predHeightCm);
+  const interval = predicted.ageYears === latest.targetAgeYears ? latest.heightInterval : null;
 
   const bandCm = statureReferenceBand(
     sex,
@@ -110,6 +114,9 @@ export function savedGrowthChartData(
           )
         : null,
     predicted: convert(predicted),
+    predictedRange: interval
+      ? { low: toDisplay(interval.low), high: toDisplay(interval.high), confidence: interval.confidence }
+      : null,
     llmPredicted:
       latest.llmPredHeightCm != null
         ? convert(chartEndpoint(latest.llmPredHeightCm))

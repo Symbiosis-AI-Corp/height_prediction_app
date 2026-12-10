@@ -1,7 +1,7 @@
 import { NextResponse } from "next/server";
 
 import { requireDbUser } from "@/lib/auth";
-import { toIsoString } from "@notch/core";
+import { isPredictionInterval, toIsoString } from "@notch/core";
 import { getSupabase } from "@/lib/supabase";
 
 type RouteContext = { params: Promise<{ id: string }> };
@@ -39,6 +39,7 @@ export async function GET(_request: Request, context: RouteContext) {
       motherHeightCm: prediction.motherHeightCm,
       fatherHeightCm: prediction.fatherHeightCm,
       predHeightCm: prediction.predHeightCm,
+      heightInterval: isPredictionInterval(prediction.heightInterval) ? prediction.heightInterval : null,
       predWeightKg: prediction.predWeightKg,
       predBmi: prediction.predBmi,
       modelVersion: prediction.modelVersion,

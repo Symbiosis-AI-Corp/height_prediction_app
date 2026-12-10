@@ -212,6 +212,7 @@ ALTER TABLE "Prediction"
     ADD COLUMN IF NOT EXISTS "measuredOn" DATE,
     ADD COLUMN IF NOT EXISTS "timeOfDay" TEXT CHECK ("timeOfDay" IN ('morning', 'afternoon', 'evening')),
     ADD COLUMN IF NOT EXISTS "setting" TEXT CHECK ("setting" IN ('home', 'clinic', 'other')),
+    ADD COLUMN IF NOT EXISTS "heightInterval" JSONB,
     ALTER COLUMN "weightKg" DROP NOT NULL,
     ALTER COLUMN "targetAgeYears" DROP NOT NULL,
     ALTER COLUMN "predHeightCm" DROP NOT NULL,
