@@ -38,6 +38,21 @@ If Root Directory is blank or `.`, Vercel builds from the repo root where there 
 |----------|----------|---------|
 | `OPENAI_API_KEY` | For LLM predictions | `sk-...` |
 | `OPENAI_MODEL` | Optional | `gpt-5.4-mini` |
+| `NEXT_PUBLIC_SUPABASE_URL` | For saved data and shared rate limits | Project URL |
+| `SUPABASE_SECRET_KEY` | For saved data and shared rate limits | Secret key |
+
+Optional prediction limits. Defaults are in [prediction-api.md](prediction-api.md). Set `LLM_USD_PER_REQUEST` from the OpenAI usage page, and set a monthly budget there too — the app's daily figure is an estimate, not the invoice.
+
+| Variable | Default | Purpose |
+|----------|---------|---------|
+| `LLM_RATE_LIMIT` | `5` | AI calls per account or guest IP each window |
+| `LLM_RATE_WINDOW_SECONDS` | `3600` | Length of that window |
+| `LLM_USD_PER_REQUEST` | `0.01` | Estimated dollars charged to the daily budget |
+| `LLM_DAILY_COST_LIMIT_USD` | `25` | Hard stop for estimated LLM spend |
+| `LLM_COST_ALERT_USD` | `1,5,10` | Thresholds that log an alert, once each per day |
+| `COST_ALERT_WEBHOOK_URL` | unset | POST a Slack-style `{ "text" }` body when a threshold is crossed |
+| `ML_RATE_LIMIT` | `10` | ML predictions per account or guest IP each window |
+| `ML_RATE_WINDOW_SECONDS` | `3600` | Length of that window |
 
 **Do not set** `API_URL` on Vercel. That is only for local dev with a separate FastAPI server.
 

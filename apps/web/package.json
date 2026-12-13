@@ -11,6 +11,7 @@
     "db:ddl": "prisma migrate diff --from-empty --to-schema-datamodel prisma/schema.prisma --script",
     "tokens": "node --experimental-strip-types scripts/build-tokens.mjs",
     "typecheck": "tsc --noEmit",
+    "test": "node --experimental-strip-types --experimental-detect-module --test src/lib/rate-limit.test.ts",
     "health": "node scripts/health-check.mjs"
   },
   "comments": {

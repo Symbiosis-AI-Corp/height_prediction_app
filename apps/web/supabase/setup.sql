@@ -239,3 +239,107 @@ CREATE INDEX IF NOT EXISTS "Prediction_childId_kind_measuredOn_idx"
 
 NOTIFY pgrst, 'reload schema';
 COMMIT;
+
+-- ---------------------------------------------------------------------------
+-- 6. Prediction rate limits
+--
+-- Not a Prisma model. These rows are counters, not family data: one row per
+-- bucket, updated in place. `count` is a request count for per-person limits
+-- and thousandths of a dollar for the shared LLM budget. The app calls
+-- consume_rate_limit; it does not read the table.
+--
+-- The function is the only writer. It locks the bucket row so two estimates
+-- at the same moment cannot both sneak under the cap. A denied call does not
+-- increment the counter.
+-- ---------------------------------------------------------------------------
+
+CREATE TABLE IF NOT EXISTS api_rate_limits (
+    bucket text PRIMARY KEY,
+    window_start timestamptz NOT NULL,
+    count integer NOT NULL
+);
+
+ALTER TABLE api_rate_limits ENABLE ROW LEVEL SECURITY;
+REVOKE ALL ON TABLE api_rate_limits FROM anon, authenticated;
+GRANT ALL ON TABLE api_rate_limits TO service_role;
+
+CREATE OR REPLACE FUNCTION consume_rate_limit(
+    p_bucket text,
+    p_limit integer,
+    p_window_seconds integer,
+    p_cost integer DEFAULT 1
+) RETURNS jsonb
+LANGUAGE plpgsql
+SECURITY DEFINER
+SET search_path = public
+AS $$
+DECLARE
+    now_ts timestamptz := clock_timestamp();
+    window_start timestamptz;
+    prior integer;
+    next_count integer;
+    allowed boolean;
+    current_window timestamptz;
+BEGIN
+    IF p_bucket IS NULL OR char_length(p_bucket) < 1 OR char_length(p_bucket) > 200 THEN
+        RAISE EXCEPTION 'invalid bucket';
+    END IF;
+    IF p_limit < 1 OR p_limit > 1000000000
+       OR p_window_seconds < 1 OR p_window_seconds > 3456000
+       OR p_cost < 1 OR p_cost > 1000000000 THEN
+        RAISE EXCEPTION 'invalid rate limit';
+    END IF;
+
+    window_start := to_timestamp(
+        floor(extract(epoch FROM now_ts) / p_window_seconds) * p_window_seconds
+    );
+
+    INSERT INTO api_rate_limits (bucket, window_start, count)
+    VALUES (p_bucket, window_start, 0)
+    ON CONFLICT (bucket) DO NOTHING;
+
+    SELECT "count", api_rate_limits.window_start
+      INTO prior, current_window
+    FROM api_rate_limits
+    WHERE bucket = p_bucket
+    FOR UPDATE;
+
+    IF NOT FOUND THEN
+        RAISE EXCEPTION 'rate limit bucket disappeared';
+    END IF;
+
+    IF current_window IS DISTINCT FROM window_start THEN
+        prior := 0;
+    END IF;
+
+    IF prior + p_cost > p_limit THEN
+        allowed := false;
+        next_count := prior;
+        IF current_window IS DISTINCT FROM window_start THEN
+            UPDATE api_rate_limits
+               SET window_start = window_start, count = 0
+             WHERE bucket = p_bucket;
+        END IF;
+    ELSE
+        allowed := true;
+        next_count := prior + p_cost;
+        UPDATE api_rate_limits
+           SET window_start = window_start, count = next_count
+         WHERE bucket = p_bucket;
+    END IF;
+
+    RETURN jsonb_build_object(
+        'allowed', allowed,
+        'limit', p_limit,
+        'remaining', GREATEST(p_limit - next_count, 0),
+        'count', next_count,
+        'reset_at', window_start + make_interval(secs => p_window_seconds)
+    );
+END;
+$$;
+
+REVOKE ALL ON FUNCTION consume_rate_limit(text, integer, integer, integer) FROM PUBLIC;
+REVOKE ALL ON FUNCTION consume_rate_limit(text, integer, integer, integer) FROM anon, authenticated;
+GRANT EXECUTE ON FUNCTION consume_rate_limit(text, integer, integer, integer) TO service_role;
+
+NOTIFY pgrst, 'reload schema';

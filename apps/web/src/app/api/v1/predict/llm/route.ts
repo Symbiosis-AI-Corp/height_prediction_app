@@ -2,6 +2,7 @@ import { cookies } from "next/headers";
 import { NextResponse } from "next/server";
 
 import { LlmError, predictHeightLlm } from "@/lib/llm-predictor";
+import { enforceLlmLimit } from "@/lib/prediction-limits";
 import {
   isLocale,
   isValidParentHeight,
@@ -16,8 +17,9 @@ import { ValidationError, validateInputs } from "@/lib/prediction-api";
  * LLM height estimate.
  *
  * Runs in this app rather than on the Google Cloud backend, which serves the ML
- * model only. This is the endpoint with a real per-request cost, so it is the
- * first place rate limiting and premium gating should be applied.
+ * model only. This is the endpoint with a real per-request cost, so the
+ * per-account limit and the daily spend cap run after validation and before
+ * the OpenAI call. Premium gating can use the same spot later.
  */
 export async function POST(request: Request) {
   let body: unknown;
@@ -66,6 +68,9 @@ export async function POST(request: Request) {
     const locale = isLocale(raw.locale)
       ? raw.locale
       : resolveLocale((await cookies()).get(LOCALE_COOKIE)?.value);
+
+    const limited = await enforceLlmLimit(request);
+    if (limited) return limited;
 
     const result = await predictHeightLlm({
       ...base,

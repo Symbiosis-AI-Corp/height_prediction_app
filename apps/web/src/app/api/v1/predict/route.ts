@@ -1,5 +1,6 @@
 import { NextResponse } from "next/server";
 
+import { enforceMlLimit } from "@/lib/prediction-limits";
 import {
   assertWithinModelDomain,
   predict,
@@ -12,8 +13,8 @@ import {
  * SVR prediction, served by the Google Cloud backend.
  *
  * Deliberately unauthenticated, matching the Python function it replaces —
- * guest predictions are a product feature. Rate limiting and premium gating
- * belong here when they land, since this route is the real boundary.
+ * guest predictions are a product feature. The per-identity limit is the
+ * boundary in front of that public backend.
  */
 export async function POST(request: Request) {
   let body: unknown;
@@ -30,6 +31,8 @@ export async function POST(request: Request) {
     const inputs = validateInputs((body ?? {}) as Record<string, unknown>);
     // Applied here rather than in validateInputs, which the LLM route shares.
     assertWithinModelDomain(inputs);
+    const limited = await enforceMlLimit(request);
+    if (limited) return limited;
     const result = await predict(inputs);
 
     return NextResponse.json(result);

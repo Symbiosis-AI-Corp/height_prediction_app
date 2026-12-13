@@ -255,9 +255,8 @@ Verified: an unauthenticated `POST /surveys/results` returns 200, so the service
 is deployed `--allow-unauthenticated`. Leave `PREDICTION_API_TOKEN` unset.
 
 Because it is publicly invocable, anyone who learns the URL can spend your CPU on
-it. Rate limiting belongs on the backend as well as in the route handler.
-Simplest, but anyone who learns the URL can invoke it, so rate limiting belongs
-on the backend too.
+it. The Next.js route limits callers (see §7). The Cloud Run URL itself is still
+open, so the same limit belongs on that service too.
 
 ### IAM-protected backend
 
@@ -295,3 +294,51 @@ substitute for `PREDICTION_API_URL` without adapting the client.
 
 `packages/prediction` remains the source of truth for the model and its tests;
 it is simply no longer bundled into the web deployment.
+
+---
+
+## 7. Rate limits and cost alerts
+
+The AI estimate (`POST /api/v1/predict/llm`) and the birth explanation
+(`POST /api/v1/predict/birth`) share one cap, because both call OpenAI. The ML
+prediction (`POST /api/v1/predict`) has its own, higher cap. Limits run after
+input validation, so a malformed body does not use up a slot, and before the
+upstream call.
+
+Signed-in callers are counted per Clerk user. Guests are counted per IP, using
+Vercel's `x-real-ip`. A household on one network shares the guest bucket;
+signing in gives that person their own.
+
+| Limit | Default |
+|-------|---------|
+| AI calls per identity | 5 per hour (`LLM_RATE_LIMIT`, `LLM_RATE_WINDOW_SECONDS`) |
+| Estimated LLM spend, all callers | $25 per UTC day (`LLM_DAILY_COST_LIMIT_USD`) |
+| ML predictions per identity | 10 per hour (`ML_RATE_LIMIT`, `ML_RATE_WINDOW_SECONDS`) |
+
+Each allowed AI call adds `LLM_USD_PER_REQUEST` (default `$0.01`) to the daily
+estimate. That default is a placeholder for a short mini-model completion, not
+a measurement. Set it from the OpenAI usage page: daily spend divided by
+requests. Also set a monthly budget and email alert in the OpenAI billing
+settings. The in-app number cannot see the invoice.
+
+When estimated spend crosses `LLM_COST_ALERT_USD` (default `$1`, `$5`, `$10`),
+the app logs a line whose `alert` field is `llm_daily_cost`. If
+`COST_ALERT_WEBHOOK_URL` is set, it also POSTs JSON with a `text` field that
+Slack incoming webhooks accept. Each threshold fires once per UTC day.
+
+Over the per-identity cap, the route returns `429` with `Retry-After` and a
+`detail` the apps already show. Over the daily budget, the detail says today's
+usage limit was reached. A caller who is already over their own cap does not
+add to the shared spend.
+
+The counters are the `consume_rate_limit` function in
+`apps/web/supabase/setup.sql`. Paste that section into the Supabase SQL editor
+once. Until it exists, each server instance keeps its own in-memory counts and
+logs that the function is missing — that will not stop a client who lands on
+two instances. `RATE_LIMIT_STORE=memory` forces the in-memory path.
+
+If Supabase is unreachable for some other reason, the request is allowed and
+an error is logged. A database blip should not take estimates offline.
+
+`npm test` in `apps/web` covers a normal call, the following call that is over
+the cap, the daily budget, and the alert firing once.

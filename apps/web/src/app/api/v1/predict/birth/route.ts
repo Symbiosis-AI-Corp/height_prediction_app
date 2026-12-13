@@ -11,6 +11,7 @@ import {
   sanitizeEthnicities,
 } from "@notch/core";
 import { LlmError, explainBirthPrediction } from "@/lib/llm-predictor";
+import { enforceLlmLimit } from "@/lib/prediction-limits";
 import { ValidationError } from "@/lib/prediction-api";
 
 /**
@@ -75,6 +76,11 @@ export async function POST(request: Request) {
     const locale = isLocale(raw.locale)
       ? raw.locale
       : resolveLocale((await cookies()).get(LOCALE_COOKIE)?.value);
+
+    // Same OpenAI budget as the height estimate. A birth explanation is a
+    // cheaper prompt, but it is still a paid call.
+    const limited = await enforceLlmLimit(request);
+    if (limited) return limited;
 
     const result = await explainBirthPrediction({
       sex,
