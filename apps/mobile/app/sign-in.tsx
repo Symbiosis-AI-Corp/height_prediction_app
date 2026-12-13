@@ -397,10 +397,11 @@ export default function SignInScreen() {
           <Field label={t.auth.codeLabel}>
             {() => (
               <Input
+                autoFocus
                 value={code}
-                onChangeText={setCode}
+                onChangeText={value => setCode(value.replace(/\D/g, "").slice(0, 6))}
                 placeholder={t.auth.codePlaceholder}
-                keyboardType="number-pad"
+                keyboardType={Platform.OS === "ios" ? "numbers-and-punctuation" : "number-pad"}
                 autoComplete="one-time-code"
                 textContentType="oneTimeCode"
                 returnKeyType="go"

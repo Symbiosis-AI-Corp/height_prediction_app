@@ -41,6 +41,6 @@ BUILT FOR FAMILIES
 • English and Simplified Chinese
 • Delete your account and data at any time, right in the app
 
-The growth model covers children up to age 15.
+The growth model covers children up to age 16.
 
 Heightmaxxing AI provides estimates for informational purposes only. It is not medical advice and does not diagnose any condition. If you have concerns about your child's growth, talk to your pediatrician.

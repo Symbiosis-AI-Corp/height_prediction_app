@@ -45,6 +45,7 @@ type DateOfBirthFieldProps = {
   onChange: (next: DobParts) => void;
   label: string;
   hint?: string;
+  error?: string | null;
   /** How far back the year list reaches. The prediction form only wants ages
    *  the model can answer for; a child profile outlives that. */
   yearsBack?: number;
@@ -67,12 +68,13 @@ export function DateOfBirthField({
   onChange,
   label,
   hint,
+  error,
   yearsBack = MAX_MODEL_CURRENT_AGE,
 }: DateOfBirthFieldProps) {
   const thisYear = new Date().getFullYear();
 
   return (
-    <Field label={label} hint={hint}>
+    <Field label={label} hint={hint} error={error}>
       {() => (
         <View style={styles.row}>
           <View style={styles.year}>

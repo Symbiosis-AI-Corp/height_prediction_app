@@ -2,6 +2,10 @@ import { useEffect, useRef, useState } from "react";
 import { StyleSheet, View } from "react-native";
 
 import {
+  BIRTH_LIMITS,
+  CHILD_LIMITS,
+  formatHeight,
+  formatWeight,
   cmFromFeetInches,
   cmToInches,
   feetInchesFromCm,
@@ -70,6 +74,13 @@ const trimNumber = (value: number): string => String(Number(value.toFixed(2)));
  */
 const trimWeight = (value: number): string => String(Number(value.toFixed(1)));
 
+type Limits = { min: number; max: number };
+
+function rangeError(value: string, { min, max }: Limits, hint: string) {
+  const number = Number(value);
+  return value.trim() !== "" && (!Number.isFinite(number) || number < min || number > max) ? hint : null;
+}
+
 type HeightFieldProps = {
   /** Height in centimetres, as text. Empty string for a blank field. */
   valueCm: string;
@@ -81,6 +92,8 @@ type HeightFieldProps = {
   groupLabel: string;
   hint?: string;
   placeholder?: string;
+  limits?: Limits;
+  autoFocus?: boolean;
 };
 
 type Parts = { feet: string; inches: string };
@@ -94,7 +107,12 @@ export function HeightField({
   groupLabel,
   hint,
   placeholder,
+  limits = CHILD_LIMITS.heightCm,
+  autoFocus,
 }: HeightFieldProps) {
+  const formatLimit = (n: number) => formatHeight(n, units, t);
+  const range = t.form.heightOutOfRange(formatLimit(limits.min), formatLimit(limits.max));
+  const error = rangeError(valueCm, limits, range);
   const [parts, setParts] = useConvertedInput<Parts>(
     valueCm,
     (cm) => {
@@ -116,9 +134,10 @@ export function HeightField({
 
   if (units === "metric") {
     return (
-      <Field label={metricLabel(t.units.cm)} hint={hint}>
+      <Field label={metricLabel(t.units.cm)} hint={[hint, error ? null : range].filter(Boolean).join(" ")} error={error}>
         {() => (
           <Input
+            autoFocus={autoFocus}
             keyboardType="decimal-pad"
             value={valueCm}
             onChangeText={onChangeCm}
@@ -130,13 +149,14 @@ export function HeightField({
   }
 
   return (
-    <Field label={groupLabel} hint={hint}>
+    <Field label={groupLabel} hint={[hint, error ? null : range].filter(Boolean).join(" ")} error={error}>
       {() => (
         <View style={styles.pair}>
           <View style={styles.part}>
             <Field label={t.units.heightFeetPart}>
               {() => (
                 <Input
+                  autoFocus={autoFocus}
                   keyboardType="number-pad"
                   value={parts.feet}
                   onChangeText={(feet) => setParts({ ...parts, feet })}
@@ -170,6 +190,7 @@ type WeightFieldProps = {
   label: (unit: string) => string;
   hint?: string;
   placeholder?: string;
+  limits?: Limits;
 };
 
 export function WeightField({
@@ -180,7 +201,11 @@ export function WeightField({
   label,
   hint,
   placeholder,
+  limits = CHILD_LIMITS.weightKg,
 }: WeightFieldProps) {
+  const formatLimit = (n: number) => formatWeight(n, units, t);
+  const range = t.form.weightOutOfRange(formatLimit(limits.min), formatLimit(limits.max));
+  const error = rangeError(valueKg, limits, range);
   const [display, setDisplay] = useConvertedInput<string>(
     valueKg,
     (kg) => (kg.trim() === "" ? "" : trimWeight(kgToPounds(Number(kg) || 0))),
@@ -192,7 +217,7 @@ export function WeightField({
   const imperial = units === "imperial";
 
   return (
-    <Field label={label(weightUnitLabel(units, t))} hint={hint}>
+    <Field label={label(weightUnitLabel(units, t))} hint={[hint, error ? null : range].filter(Boolean).join(" ")} error={error}>
       {() => (
         <Input
           keyboardType="decimal-pad"
@@ -222,6 +247,7 @@ type LengthFieldProps = {
   label: (unit: string) => string;
   hint?: string;
   placeholder?: string;
+  limits?: Limits;
 };
 
 /**
@@ -239,7 +265,11 @@ export function LengthField({
   label,
   hint,
   placeholder,
+  limits = BIRTH_LIMITS.lengthCm,
 }: LengthFieldProps) {
+  const formatLimit = (n: number) => units === "imperial" ? `${trimWeight(cmToInches(n))} ${t.units.in}` : formatHeight(n, units, t);
+  const range = t.form.heightOutOfRange(formatLimit(limits.min), formatLimit(limits.max));
+  const error = rangeError(valueCm, limits, range);
   const [display, setDisplay] = useConvertedInput<string>(
     valueCm,
     (cm) => (cm.trim() === "" ? "" : trimWeight(cmToInches(Number(cm) || 0))),
@@ -251,7 +281,7 @@ export function LengthField({
   const imperial = units === "imperial";
 
   return (
-    <Field label={label(imperial ? t.units.in : t.units.cm)} hint={hint}>
+    <Field label={label(imperial ? t.units.in : t.units.cm)} hint={[hint, error ? null : range].filter(Boolean).join(" ")} error={error}>
       {() => (
         <Input
           keyboardType="decimal-pad"

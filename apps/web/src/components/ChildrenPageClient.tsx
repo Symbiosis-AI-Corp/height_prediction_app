@@ -143,6 +143,12 @@ export function ChildrenPageClient() {
                       {t.children.predict}
                     </button>
                     <Link
+                      href={`/history?${new URLSearchParams({ child: child.id, log: "1" })}`}
+                      className="text-xs font-medium text-primary-700 hover:text-primary-800"
+                    >
+                      {t.measurements.save}
+                    </Link>
+                    <Link
                       href={`/children/${child.id}/edit`}
                       className="text-xs text-text-secondary hover:text-text-primary"
                     >

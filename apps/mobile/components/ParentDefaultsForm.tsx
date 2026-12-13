@@ -158,6 +158,7 @@ export function ParentDefaultsForm({
   return (
     <View style={styles.form}>
       <HeightField
+        limits={PARENT_LIMITS.heightCm}
         valueCm={form.motherHeightCm}
         onChangeCm={update("motherHeightCm")}
         units={units}
@@ -167,6 +168,7 @@ export function ParentDefaultsForm({
         placeholder={t.parents.optionalPlaceholder}
       />
       <HeightField
+        limits={PARENT_LIMITS.heightCm}
         valueCm={form.fatherHeightCm}
         onChangeCm={update("fatherHeightCm")}
         units={units}
@@ -176,6 +178,7 @@ export function ParentDefaultsForm({
         placeholder={t.parents.optionalPlaceholder}
       />
       <WeightField
+        limits={PARENT_LIMITS.weightKg}
         valueKg={form.motherWeightKg}
         onChangeKg={update("motherWeightKg")}
         units={units}
@@ -184,6 +187,7 @@ export function ParentDefaultsForm({
         placeholder={t.parents.optionalPlaceholder}
       />
       <WeightField
+        limits={PARENT_LIMITS.weightKg}
         valueKg={form.fatherWeightKg}
         onChangeKg={update("fatherWeightKg")}
         units={units}

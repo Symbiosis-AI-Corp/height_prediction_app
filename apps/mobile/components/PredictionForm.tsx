@@ -50,7 +50,6 @@ import {
   defaultDob,
   dobToIso,
   type DobParts,
-  Input,
   OptionGrid,
   SegmentedControl,
   Section,
@@ -59,6 +58,10 @@ import {
   fontSize,
   theme,
 } from "@/components/ui";
+
+const numberOptions = (count: number) => Array.from({ length: count }, (_, n) => ({ value: String(n), label: String(n) }));
+const AGE_YEARS = numberOptions(MAX_MODEL_CURRENT_AGE + 1);
+const AGE_MONTHS = numberOptions(MONTHS_PER_YEAR);
 
 const DEFAULTS = {
   sex: "1",
@@ -217,6 +220,7 @@ export function PredictionForm({ initial, initialChildId, measurement }: Predict
   const [dob, setDob] = useState<DobParts>(() => defaultDob());
   const [ethnicities, setEthnicities] = useState<string[]>([]);
   const [parentDefaults, setParentDefaults] = useState<ParentDefaults | null>(null);
+  const [detailsOpen, setDetailsOpen] = useState(false);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
@@ -462,6 +466,11 @@ export function PredictionForm({ initial, initialChildId, measurement }: Predict
     }
   }
 
+  const parentHeightSummary = [
+    values.motherHeight && [t.units.mothersHeightGroupLabel, formatHeight(Number(values.motherHeight), units, t)].join(" "),
+    values.fatherHeight && [t.units.fathersHeightGroupLabel, formatHeight(Number(values.fatherHeight), units, t)].join(" "),
+  ].filter(Boolean).join(" · ");
+
   return (
     <>
       <Section title={t.form.aboutYourChild}>
@@ -546,7 +555,8 @@ export function PredictionForm({ initial, initialChildId, measurement }: Predict
                 value={dob}
                 onChange={setDob}
                 label={t.form.dateOfBirthLabel}
-                hint={t.form.dateOfBirthHint}
+                hint={`${t.form.dateOfBirthHint} ${t.form.currentAgeHint(MAX_MODEL_CURRENT_AGE)}`}
+                error={dobIsUsable && currentAge > MAX_MODEL_CURRENT_AGE ? t.form.ageTooOld(MAX_MODEL_CURRENT_AGE) : null}
               />
             ) : (
               // The hint sits under the pair, not on the Years field: as a
@@ -557,10 +567,14 @@ export function PredictionForm({ initial, initialChildId, measurement }: Predict
                   <View style={styles.agePart}>
                     <Field label={t.form.currentAgeYearsPart}>
                       {() => (
-                        <Input
-                          keyboardType="number-pad"
+                        <Select
+                          accessibilityLabel={t.form.currentAgeYearsPart}
+                          options={AGE_YEARS}
                           value={values.ageYears}
-                          onChangeText={set("ageYears")}
+                          onChange={year => setValues(prev => ({
+                            ...prev, ageYears: year,
+                            ageMonths: Number(year) === MAX_MODEL_CURRENT_AGE ? "0" : prev.ageMonths,
+                          }))}
                         />
                       )}
                     </Field>
@@ -568,10 +582,11 @@ export function PredictionForm({ initial, initialChildId, measurement }: Predict
                   <View style={styles.agePart}>
                     <Field label={t.form.currentAgeMonthsPart}>
                       {() => (
-                        <Input
-                          keyboardType="number-pad"
+                        <Select
+                          accessibilityLabel={t.form.currentAgeMonthsPart}
+                          options={Number(values.ageYears) >= MAX_MODEL_CURRENT_AGE ? AGE_MONTHS.slice(0, 1) : AGE_MONTHS}
                           value={values.ageMonths}
-                          onChangeText={set("ageMonths")}
+                          onChange={set("ageMonths")}
                         />
                       )}
                     </Field>
@@ -631,6 +646,23 @@ export function PredictionForm({ initial, initialChildId, measurement }: Predict
         </View>
       </Section>
 
+      {error ? (
+        <Card tone="muted" padding="sm">
+          <Text style={styles.error} accessibilityRole="alert">
+            {error}
+          </Text>
+        </Card>
+      ) : null}
+
+      <Button size="lg" fullWidth loading={loading} disabled={Boolean(measurement && !selectedChild)} onPress={handleSubmit}>
+        {loading ? t.form.calculating : t.form.submit}
+      </Button>
+
+      <Button variant="secondary" onPress={() => setDetailsOpen(open => !open)}>
+        {t.form.optionalDetails(detailsOpen)}
+      </Button>
+      {parentHeightSummary ? <Text style={styles.ageHint}>{parentHeightSummary}</Text> : null}
+      {detailsOpen && <>
       <Section
         title={t.form.parentsLegend}
         description={[
@@ -648,6 +680,7 @@ export function PredictionForm({ initial, initialChildId, measurement }: Predict
           .join(" ")}
       >
         <HeightField
+          limits={PARENT_LIMITS.heightCm}
           valueCm={values.motherHeight}
           onChangeCm={set("motherHeight")}
           units={units}
@@ -659,6 +692,7 @@ export function PredictionForm({ initial, initialChildId, measurement }: Predict
           )}
         />
         <HeightField
+          limits={PARENT_LIMITS.heightCm}
           valueCm={values.fatherHeight}
           onChangeCm={set("fatherHeight")}
           units={units}
@@ -670,6 +704,7 @@ export function PredictionForm({ initial, initialChildId, measurement }: Predict
           )}
         />
         <WeightField
+          limits={PARENT_LIMITS.weightKg}
           valueKg={values.motherWeight}
           onChangeKg={set("motherWeight")}
           units={units}
@@ -681,6 +716,7 @@ export function PredictionForm({ initial, initialChildId, measurement }: Predict
           )}
         />
         <WeightField
+          limits={PARENT_LIMITS.weightKg}
           valueKg={values.fatherWeight}
           onChangeKg={set("fatherWeight")}
           units={units}
@@ -713,19 +749,7 @@ export function PredictionForm({ initial, initialChildId, measurement }: Predict
           />
         </Section>
       )}
-
-
-      {error ? (
-        <Card tone="muted" padding="sm">
-          <Text style={styles.error} accessibilityRole="alert">
-            {error}
-          </Text>
-        </Card>
-      ) : null}
-
-      <Button size="lg" fullWidth loading={loading} disabled={Boolean(measurement && !selectedChild)} onPress={handleSubmit}>
-        {loading ? t.form.calculating : t.form.submit}
-      </Button>
+      </>}
 
       <Text style={styles.disclaimer}>{t.common.disclaimer}</Text>
     </>

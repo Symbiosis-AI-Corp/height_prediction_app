@@ -1,4 +1,4 @@
-import { useFocusEffect, useRouter } from "expo-router";
+import { useFocusEffect, useLocalSearchParams, useRouter } from "expo-router";
 import { useCallback, useState } from "react";
 import { Alert, ScrollView, StyleSheet, Text, View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
@@ -29,6 +29,7 @@ export default function HistoryScreen() {
 }
 
 function History() {
+  const { logChild, logRequest } = useLocalSearchParams<{ logChild?: string; logRequest?: string }>();
   const insets = useSafeAreaInsets();
   const router = useRouter();
   const { locale, t } = useI18n();
@@ -91,7 +92,7 @@ function History() {
     >
       <Text style={styles.subtitle}>{t.history.subtitle}</Text>
 
-      <MeasurementHistory />
+      <MeasurementHistory key={logRequest ?? logChild} measurementChildId={logChild} />
 
       {loading ? <LoadingBlock rows={3} /> : null}
 

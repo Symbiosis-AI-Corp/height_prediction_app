@@ -21,7 +21,7 @@ import { displayError } from "@notch/core";
 import { Card, GrowthChart } from "@/components/ui";
 import { MeasurementHistory } from "@/components/MeasurementHistory";
 
-export function HistoryPageClient() {
+export function HistoryPageClient({ measurementChildId }: { measurementChildId?: string }) {
   const router = useRouter();
   const { locale, t } = useI18n();
   const { units } = useUnits();
@@ -50,7 +50,7 @@ export function HistoryPageClient() {
   const actionClass = "text-xs font-medium text-primary-700 hover:text-primary-800";
   const deleteClass = "text-xs text-text-muted hover:text-danger-600 disabled:opacity-50";
 
-  return <MeasurementHistory renderHistory={(measurementForm, selection) => {
+  return <MeasurementHistory measurementChildId={measurementChildId} renderHistory={(measurementForm, selection) => {
     const measurements = selection === "guest" ? undefined : selection;
     const child = measurements?.child;
     const selectedPredictions = child
@@ -81,7 +81,7 @@ export function HistoryPageClient() {
         title: [
           prediction.childName,
           prediction.sex === 1 ? t.common.male : t.common.female,
-          t.history.ageTransition(prediction.currentAgeYears, prediction.targetAgeYears),
+          t.common.years(prediction.currentAgeYears),
         ].filter(Boolean).join(" · "),
         heightCm: prediction.heightCm,
         predicted: prediction.predHeightCm == null ? null

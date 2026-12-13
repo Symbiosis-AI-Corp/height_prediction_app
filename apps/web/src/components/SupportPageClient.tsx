@@ -23,7 +23,7 @@ const COPY = {
     faq: [
       ["How does the prediction work?", "Enter your child's sex, age, height and weight. A machine-learning model trained on growth data estimates their height and weight at the age you choose, with an 80% likely range. If you add both parents' heights, an AI model also gives its own estimate and explains it."],
       ["How accurate is it?", "It's a statistical estimate, not a guarantee. The 80% range means the real outcome is expected to fall inside it about 8 times in 10. Healthy children vary widely, so treat the result as a guide, never as medical advice."],
-      ["What ages does it cover?", "The growth model works for children up to age 15. For newborns and babies not yet born, use the Baby page, which estimates adult height from the parents' heights."],
+      ["What ages does it cover?", "The growth model works for children up to age 16. For newborns and babies not yet born, use the Baby page, which estimates adult height from the parents' heights."],
       ["Do I need an account?", "No. Guest mode runs predictions without saving anything. A free account lets you save a profile for each child and keep a history of their predictions."],
       ["I didn't get my sign-in code.", "Check your spam or junk folder, and make sure the email address is spelled correctly. Codes expire after a few minutes, so request a new one if it's been a while. Still stuck? Email us."],
       ["How do I change the language or units?", "Open Settings (the gear icon) to switch between English and Simplified Chinese, and between metric and imperial units."],
@@ -44,7 +44,7 @@ const COPY = {
     faq: [
       ["预测是怎么得出的？", "输入孩子的性别、年龄、身高和体重后，基于生长数据训练的机器学习模型会估算孩子在所选年龄的身高和体重，并给出 80% 可能范围。如果填写父母双方身高，AI 模型还会给出自己的估算并加以解释。"],
       ["准确吗？", "这是统计估算，不是保证。80% 范围意味着实际结果大约每 10 次中有 8 次落在其中。健康儿童之间差异很大，请将结果作为参考，而非医疗建议。"],
-      ["适用于哪些年龄？", "成长模型适用于 15 岁及以下的儿童。新生儿或尚未出生的宝宝，请使用「婴儿」页面，根据父母身高估算成年身高。"],
+      ["适用于哪些年龄？", "成长模型适用于 16 岁及以下的儿童。新生儿或尚未出生的宝宝，请使用「婴儿」页面，根据父母身高估算成年身高。"],
       ["需要注册账户吗？", "不需要。访客模式可以直接预测，但不会保存任何内容。免费账户可以为每个孩子保存档案和预测记录。"],
       ["收不到登录验证码怎么办？", "请检查垃圾邮件文件夹，并确认邮箱地址拼写正确。验证码几分钟后会过期，如果等了一段时间请重新获取。仍有问题？请发邮件给我们。"],
       ["如何切换语言或单位？", "打开「设置」（齿轮图标），即可在中文和英文、公制和英制单位之间切换。"],

@@ -19,10 +19,13 @@ type MeasurementList = {
 
 type RenderHistory = (form: ReactNode, selection?: MeasurementList | "guest") => ReactNode;
 
-export function MeasurementHistory({ renderHistory }: { renderHistory: RenderHistory }) {
+export function MeasurementHistory({ renderHistory, measurementChildId }: {
+  renderHistory: RenderHistory;
+  measurementChildId?: string;
+}) {
   const { t } = useI18n();
   const [children, setChildren] = useState<ChildProfile[] | null>(null);
-  const [selectedId, setSelectedId] = useState<string | null>(null);
+  const [selectedId, setSelectedId] = useState<string | null>(measurementChildId ?? null);
   const [failed, setFailed] = useState(false);
   const [attempt, setAttempt] = useState(0);
 
@@ -79,13 +82,17 @@ export function MeasurementHistory({ renderHistory }: { renderHistory: RenderHis
   }
 
   return (
-    <ChildMeasurements key={child.id} child={child} renderHistory={(form, measurements) =>
+    <ChildMeasurements key={child.id} child={child} openOnLoad={child.id === measurementChildId && child.id === selectedId} renderHistory={(form, measurements) =>
       renderHistory(card(<>{selector}{form}</>), measurements)}
     />
   );
 }
 
-function ChildMeasurements({ child, renderHistory }: { child: ChildProfile; renderHistory: RenderHistory }) {
+function ChildMeasurements({ child, renderHistory, openOnLoad }: {
+  child: ChildProfile;
+  renderHistory: RenderHistory;
+  openOnLoad: boolean;
+}) {
   const { t } = useI18n();
   const { units } = useUnits();
   const copy = t.measurements;
@@ -94,7 +101,7 @@ function ChildMeasurements({ child, renderHistory }: { child: ChildProfile; rend
   const [date, setDate] = useState(measurementDate);
   const [time, setTime] = useState<MeasurementInput["timeOfDay"]>(null);
   const [setting, setSetting] = useState<MeasurementInput["setting"]>(null);
-  const [adding, setAdding] = useState(false);
+  const [adding, setAdding] = useState(openOnLoad);
   const [editingId, setEditingId] = useState<string>();
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
@@ -131,6 +138,7 @@ function ChildMeasurements({ child, renderHistory }: { child: ChildProfile; rend
       setRecords(rows => [record, ...(rows ?? []).filter(row => row.id !== record.id)]);
       setAttempt(value => value + 1);
       setHeight("");
+      setDate(measurementDate());
       setTime(null);
       setSetting(null);
       setAdding(false);
@@ -172,7 +180,7 @@ function ChildMeasurements({ child, renderHistory }: { child: ChildProfile; rend
     <div data-measurement-form className="space-y-4">
       {adding ? <form onSubmit={save}>
         <fieldset disabled={busy} className="space-y-3">
-          <HeightField valueCm={height} onChangeCm={setHeight} units={units} t={t}
+          <HeightField autoFocus valueCm={height} onChangeCm={setHeight} units={units} t={t}
             metricLabel={t.units.heightLabel} groupLabel={t.units.heightGroupLabel} required />
           <Field label={copy.date}>
             {({ id }) => <Input id={id} type="date" required min={birth} max={measurementDate()}

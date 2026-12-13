@@ -17,6 +17,7 @@ import {
 import {
   fetchParentDefaults,
   formatHeight,
+  isValidParentHeight,
   PARENT_LIMITS,
   UNIT_SYSTEMS,
   type ParentDefaults,
@@ -114,6 +115,15 @@ export function ChildForm({ childId }: ChildFormProps) {
 
     const motherHeightCm = motherHeight ? Number(motherHeight) : null;
     const fatherHeightCm = fatherHeight ? Number(fatherHeight) : null;
+
+    if ([motherHeightCm, fatherHeightCm].some(height => height !== null && !isValidParentHeight(height))) {
+      setError(t.parents.heightOutOfRange(
+        formatHeight(PARENT_LIMITS.heightCm.min, units, t),
+        formatHeight(PARENT_LIMITS.heightCm.max, units, t),
+      ));
+      setSaving(false);
+      return;
+    }
 
     if (
       (motherHeightCm && !fatherHeightCm) ||
@@ -275,6 +285,7 @@ export function ChildForm({ childId }: ChildFormProps) {
           </div>
 
           <HeightField
+            limits={PARENT_LIMITS.heightCm}
             valueCm={motherHeight}
             onChangeCm={setMotherHeight}
             units={units}
@@ -291,6 +302,7 @@ export function ChildForm({ childId }: ChildFormProps) {
           />
 
           <HeightField
+            limits={PARENT_LIMITS.heightCm}
             valueCm={fatherHeight}
             onChangeCm={setFatherHeight}
             units={units}

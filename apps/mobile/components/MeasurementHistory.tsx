@@ -12,11 +12,11 @@ import { useUnits } from "@/components/units";
 import { Button, Card, DateOfBirthField, Field, HeightField, Select, theme } from "@/components/ui";
 import { dobFromIso, dobToIso } from "@/components/ui/DateOfBirthField";
 
-export function MeasurementHistory() {
+export function MeasurementHistory({ measurementChildId }: { measurementChildId?: string }) {
   const router = useRouter();
   const { t } = useI18n();
   const [children, setChildren] = useState<ChildProfile[] | null>(null);
-  const [childId, setChildId] = useState("");
+  const [childId, setChildId] = useState(measurementChildId ?? "");
   const [failed, setFailed] = useState(false);
   const [attempt, setAttempt] = useState(0);
 
@@ -46,7 +46,7 @@ export function MeasurementHistory() {
               {() => <Select presentation="inline" accessibilityLabel={t.measurements.child} value={child.id}
                 options={children.map(item => ({ value: item.id, label: item.displayName }))} onChange={setChildId} />}
             </Field>
-            <ChildMeasurements key={child.id} child={child} />
+            <ChildMeasurements key={child.id} child={child} openOnLoad={child.id === measurementChildId && child.id === childId} />
           </>
         ) : (
           <Button variant="secondary" onPress={() => router.push("/children/new")}>
@@ -58,7 +58,7 @@ export function MeasurementHistory() {
   );
 }
 
-function ChildMeasurements({ child }: { child: ChildProfile }) {
+function ChildMeasurements({ child, openOnLoad }: { child: ChildProfile; openOnLoad: boolean }) {
   const router = useRouter();
   const { locale, t } = useI18n();
   const { units } = useUnits();
@@ -68,7 +68,7 @@ function ChildMeasurements({ child }: { child: ChildProfile }) {
   const [date, setDate] = useState(() => dobFromIso(measurementDate()));
   const [time, setTime] = useState<MeasurementInput["timeOfDay"]>(null);
   const [setting, setSetting] = useState<MeasurementInput["setting"]>(null);
-  const [adding, setAdding] = useState(false);
+  const [adding, setAdding] = useState(openOnLoad);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
   const [loadFailure, setLoadFailure] = useState<"unavailable" | "retry" | null>(null);
@@ -110,6 +110,7 @@ function ChildMeasurements({ child }: { child: ChildProfile }) {
         .sort((a, b) => b.measuredOn.localeCompare(a.measuredOn)));
       setAttempt(value => value + 1);
       setHeight("");
+      setDate(dobFromIso(measurementDate()));
       setTime(null);
       setSetting(null);
       setAdding(false);
@@ -144,7 +145,7 @@ function ChildMeasurements({ child }: { child: ChildProfile }) {
   return (
     <>
       {adding ? <>
-      <HeightField valueCm={height} onChangeCm={setHeight} units={units} t={t}
+      <HeightField autoFocus valueCm={height} onChangeCm={setHeight} units={units} t={t}
         metricLabel={t.units.heightLabel} groupLabel={t.units.heightGroupLabel} />
       <DateOfBirthField label={copy.date} value={date} onChange={setDate}
         yearsBack={Math.max(0, new Date().getFullYear() - Number(birth.slice(0, 4)))} />

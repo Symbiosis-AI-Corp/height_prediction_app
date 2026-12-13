@@ -85,7 +85,7 @@ than in serving:
 - **Not monotonic.** A 17-year-old already 180 cm is predicted to reach 163.66 cm
   at 18 — shorter than they are now, and shorter than a 150 cm 17-year-old.
 - **No short prediction horizons in the training baselines** (median age 2, no
-  horizon under ~7 years). This is why `MAX_MODEL_CURRENT_AGE` is capped at 15 in
+  horizon under ~7 years). This is why `MAX_MODEL_CURRENT_AGE` was capped at 15 in
   `packages/core/src/model-domain.ts`: above it the model predicts negative
   growth. The cap is a guard around a defect, not a product decision.
 
@@ -251,7 +251,7 @@ npm run health --workspace web -- https://<deployment>
 
 ### The age cap is now a product decision, not a guard
 
-`MAX_MODEL_CURRENT_AGE = 15` exists because svr-v1 predicted *negative* growth
+The former age-15 cap existed because svr-v1 predicted *negative* growth
 above it. gbm-v1 does not. A 165 cm boy predicted to 18:
 
 | Current age | 12 | 13 | 14 | 15 | 16 | 17 |
@@ -261,7 +261,6 @@ above it. gbm-v1 does not. A 165 cm boy predicted to 18:
 
 Every value exceeds the child's current height, the sequence falls as the
 remaining growth window shortens, and the interval narrows with the horizon.
-The cap can be raised to 17 on the model's behaviour alone. Left unchanged
-pending a decision, since it governs what the product will tell a parent about
-a real child — and the model card notes the 13y+ training pairs come almost
-entirely from 136 children measured in 1930s California.
+The app now allows predictions through age 16. Evidence near this limit is
+limited: the model card notes that training pairs starting at age 13 and above
+come almost entirely from 136 children measured in 1930s California.

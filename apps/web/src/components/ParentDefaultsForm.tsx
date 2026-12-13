@@ -158,6 +158,7 @@ export function ParentDefaultsForm({
     <form onSubmit={handleSubmit} className="flex flex-col gap-5">
       <div className="grid gap-4 sm:grid-cols-2">
         <HeightField
+          limits={PARENT_LIMITS.heightCm}
           valueCm={form.motherHeightCm}
           onChangeCm={(cm) => update("motherHeightCm", cm)}
           units={units}
@@ -167,6 +168,7 @@ export function ParentDefaultsForm({
           placeholder={t.parents.optionalPlaceholder}
         />
         <HeightField
+          limits={PARENT_LIMITS.heightCm}
           valueCm={form.fatherHeightCm}
           onChangeCm={(cm) => update("fatherHeightCm", cm)}
           units={units}
@@ -176,6 +178,7 @@ export function ParentDefaultsForm({
           placeholder={t.parents.optionalPlaceholder}
         />
         <WeightField
+          limits={PARENT_LIMITS.weightKg}
           valueKg={form.motherWeightKg}
           onChangeKg={(kg) => update("motherWeightKg", kg)}
           units={units}
@@ -184,6 +187,7 @@ export function ParentDefaultsForm({
           placeholder={t.parents.optionalPlaceholder}
         />
         <WeightField
+          limits={PARENT_LIMITS.weightKg}
           valueKg={form.fatherWeightKg}
           onChangeKg={(kg) => update("fatherWeightKg", kg)}
           units={units}

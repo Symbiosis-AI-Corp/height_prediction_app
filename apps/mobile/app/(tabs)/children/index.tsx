@@ -201,6 +201,11 @@ function ChildrenList() {
                 >
                   {t.children.predict}
                 </Button>
+                <Button size="sm" variant="secondary" onPress={() =>
+                  router.push({ pathname: "/history", params: { logChild: child.id, logRequest: String(Date.now()) } })
+                }>
+                  {t.measurements.save}
+                </Button>
                 <Button
                   size="sm"
                   variant="secondary"
@@ -240,6 +245,7 @@ const styles = StyleSheet.create({
   chart: { gap: theme.space[2], marginTop: theme.space[2] },
   actions: {
     flexDirection: "row",
+    flexWrap: "wrap",
     gap: theme.space[2],
     marginTop: theme.space[2],
   },

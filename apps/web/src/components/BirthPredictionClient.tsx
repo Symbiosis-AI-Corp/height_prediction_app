@@ -1,6 +1,8 @@
 "use client";
 
-import { useState } from "react";
+import { useEffect, useState } from "react";
+import { useAuth } from "@clerk/nextjs";
+import { fetchParentDefaults } from "@notch/core";
 import { PredictionIntro } from "@/components/PredictionIntro";
 
 import {
@@ -71,6 +73,18 @@ export function BirthPredictionClient() {
   const [weightKg, setWeightKg] = useState("");
   const [motherHeight, setMotherHeight] = useState("");
   const [fatherHeight, setFatherHeight] = useState("");
+  const { isSignedIn } = useAuth();
+
+  useEffect(() => {
+    if (!isSignedIn) return;
+    let active = true;
+    fetchParentDefaults().then(defaults => {
+      if (!active || !defaults) return;
+      setMotherHeight(current => current || String(defaults.motherHeightCm ?? ""));
+      setFatherHeight(current => current || String(defaults.fatherHeightCm ?? ""));
+    }).catch(() => {});
+    return () => { active = false; };
+  }, [isSignedIn]);
   const [ethnicities, setEthnicities] = useState<string[]>([]);
   const [error, setError] = useState<string | null>(null);
   const [result, setResult] = useState<BirthPrediction | null>(null);
@@ -247,6 +261,7 @@ export function BirthPredictionClient() {
                 )}
               />
               <WeightField
+                limits={BIRTH_LIMITS.weightKg}
                 valueKg={weightKg}
                 onChangeKg={setWeightKg}
                 units={units}
@@ -267,6 +282,7 @@ export function BirthPredictionClient() {
         <Section title={t.birth.parentsLegend} description={t.birth.parentsHelp}>
           <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
             <HeightField
+              limits={PARENT_LIMITS.heightCm}
               valueCm={motherHeight}
               onChangeCm={setMotherHeight}
               units={units}
@@ -278,6 +294,7 @@ export function BirthPredictionClient() {
               )}
             />
             <HeightField
+              limits={PARENT_LIMITS.heightCm}
               valueCm={fatherHeight}
               onChangeCm={setFatherHeight}
               units={units}

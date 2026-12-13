@@ -24,6 +24,8 @@ import { fetchChildren, fetchMeasurement, formatMeasurementDate, updateChild, ty
 import {
   fetchParentDefaults,
   isParentDefaultsEmpty,
+  isValidParentHeight,
+  isValidParentWeight,
   PARENT_LIMITS,
   resolveEthnicities,
   resolveParentHeights,
@@ -66,6 +68,9 @@ const DEFAULTS = {
   mother_height_cm: "",
   father_height_cm: "",
 };
+
+const AGE_YEARS = Array.from({ length: MAX_MODEL_CURRENT_AGE + 1 }, (_, year) => year);
+const AGE_MONTHS = Array.from({ length: MONTHS_PER_YEAR }, (_, month) => month);
 
 /**
  * How the user is stating the child's age.
@@ -223,6 +228,7 @@ function PredictionFormFields({ measurement }: { measurement?: ChildMeasurement 
   const [parentDefaults, setParentDefaults] = useState<ParentDefaults | null>(
     null,
   );
+  const [detailsOpen, setDetailsOpen] = useState(false);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
@@ -368,6 +374,25 @@ function PredictionFormFields({ measurement }: { measurement?: ChildMeasurement 
 
     const motherHeightCm = motherHeight ? Number(motherHeight) : undefined;
     const fatherHeightCm = fatherHeight ? Number(fatherHeight) : undefined;
+    const motherWeightKg = motherWeight ? Number(motherWeight) : undefined;
+    const fatherWeightKg = fatherWeight ? Number(fatherWeight) : undefined;
+
+    if ([motherHeightCm, fatherHeightCm].some(height => height !== undefined && !isValidParentHeight(height))) {
+      setError(t.parents.heightOutOfRange(
+        formatHeight(PARENT_LIMITS.heightCm.min, units, t),
+        formatHeight(PARENT_LIMITS.heightCm.max, units, t),
+      ));
+      setLoading(false);
+      return;
+    }
+    if ([motherWeightKg, fatherWeightKg].some(weight => weight !== undefined && !isValidParentWeight(weight))) {
+      setError(t.parents.weightOutOfRange(
+        formatWeight(PARENT_LIMITS.weightKg.min, units, t),
+        formatWeight(PARENT_LIMITS.weightKg.max, units, t),
+      ));
+      setLoading(false);
+      return;
+    }
 
     if (
       (motherHeightCm && !fatherHeightCm) ||
@@ -446,8 +471,8 @@ function PredictionFormFields({ measurement }: { measurement?: ChildMeasurement 
       mother_height_cm: motherHeightCm,
       father_height_cm: fatherHeightCm,
       // Read by the LLM predictor only — the SVR model has no parental features.
-      mother_weight_kg: motherWeight ? Number(motherWeight) : undefined,
-      father_weight_kg: fatherWeight ? Number(fatherWeight) : undefined,
+      mother_weight_kg: motherWeightKg,
+      father_weight_kg: fatherWeightKg,
       ethnicities: localeEthnicities ?? (ethnicities.length > 0 ? ethnicities : undefined),
     };
 
@@ -504,6 +529,11 @@ function PredictionFormFields({ measurement }: { measurement?: ChildMeasurement 
   }
 
 
+
+  const parentHeightSummary = [
+    motherHeight && [t.units.mothersHeightGroupLabel, formatHeight(Number(motherHeight), units, t)].join(" "),
+    fatherHeight && [t.units.fathersHeightGroupLabel, formatHeight(Number(fatherHeight), units, t)].join(" "),
+  ].filter(Boolean).join(" · ");
 
   return (
     <div className="grid w-full max-w-xl items-start gap-6 lg:max-w-6xl lg:grid-cols-[minmax(0,2fr)_minmax(0,3fr)] lg:gap-8">
@@ -627,7 +657,8 @@ function PredictionFormFields({ measurement }: { measurement?: ChildMeasurement 
             {ageMode === "dob" ? (
               <Field
                 label={t.form.dateOfBirthLabel}
-                hint={t.form.dateOfBirthHint}
+                hint={`${t.form.dateOfBirthHint} ${t.form.currentAgeHint(MAX_MODEL_CURRENT_AGE)}`}
+                error={dobIsUsable && currentAge > MAX_MODEL_CURRENT_AGE ? t.form.ageTooOld(MAX_MODEL_CURRENT_AGE) : null}
               >
                 {({ id }) => (
                   <Input
@@ -651,31 +682,29 @@ function PredictionFormFields({ measurement }: { measurement?: ChildMeasurement 
                 <div className="grid grid-cols-2 gap-4">
                   <Field label={t.form.currentAgeYearsPart}>
                     {({ id }) => (
-                      <Input
+                      <Select
                         id={id}
-                        type="number"
-                        min={0}
-                        max={MAX_MODEL_CURRENT_AGE}
-                        step={1}
                         required
                         value={age.years}
-                        onChange={(e) =>
+                        onChange={(e) => {
+                          const years = Number(e.target.value);
                           setAge((prev) => ({
-                            ...prev,
-                            years: Number(e.target.value),
-                          }))
-                        }
-                      />
+                            years,
+                            months: years === MAX_MODEL_CURRENT_AGE ? 0 : prev.months,
+                          }));
+                        }}
+                      >
+                        {AGE_YEARS.map(year => (
+                          <option key={year} value={year}>{year}</option>
+                        ))}
+                        {!AGE_YEARS.includes(age.years) && <option value={age.years} disabled>{age.years}</option>}
+                      </Select>
                     )}
                   </Field>
                   <Field label={t.form.currentAgeMonthsPart}>
                     {({ id }) => (
-                      <Input
+                      <Select
                         id={id}
-                        type="number"
-                        min={0}
-                        max={MONTHS_PER_YEAR - 1}
-                        step={1}
                         required
                         value={age.months}
                         onChange={(e) =>
@@ -684,7 +713,13 @@ function PredictionFormFields({ measurement }: { measurement?: ChildMeasurement 
                             months: Number(e.target.value),
                           }))
                         }
-                      />
+                      >
+                        {AGE_MONTHS.map(month => (
+                          <option key={month} value={month} disabled={age.years >= MAX_MODEL_CURRENT_AGE && month > 0}>
+                            {month}
+                          </option>
+                        ))}
+                      </Select>
                     )}
                   </Field>
                 </div>
@@ -755,6 +790,32 @@ function PredictionFormFields({ measurement }: { measurement?: ChildMeasurement 
           </div>
         </Section>
 
+        {error && (
+          <p
+            role="alert"
+            className="rounded-md border border-danger-600/20 bg-danger-50 px-4 py-3 text-sm text-danger-700"
+          >
+            {error}
+          </p>
+        )}
+
+        <div className="flex flex-col gap-3 pt-2">
+          <Button type="submit" size="lg" fullWidth disabled={loading || Boolean(measurement && !selectedChild)}>
+            {loading ? t.form.calculating : t.form.submit}
+          </Button>
+          <p className="text-center text-xs text-text-muted">
+            {t.common.disclaimer}
+          </p>
+        </div>
+        <div>
+          <Button type="button" variant="secondary" aria-expanded={detailsOpen} onClick={() => setDetailsOpen(open => !open)}>
+            {t.form.optionalDetails(detailsOpen)}
+          </Button>
+          {parentHeightSummary && (
+            <p className="mt-2 text-sm text-text-secondary">{parentHeightSummary}</p>
+          )}
+        </div>
+        {detailsOpen && <>
         <Section
           title={t.form.parentsLegend}
           description={
@@ -789,6 +850,7 @@ function PredictionFormFields({ measurement }: { measurement?: ChildMeasurement 
         >
           <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
             <HeightField
+              limits={PARENT_LIMITS.heightCm}
               valueCm={motherHeight}
               onChangeCm={setMotherHeight}
               units={units}
@@ -800,6 +862,7 @@ function PredictionFormFields({ measurement }: { measurement?: ChildMeasurement 
               )}
             />
             <HeightField
+              limits={PARENT_LIMITS.heightCm}
               valueCm={fatherHeight}
               onChangeCm={setFatherHeight}
               units={units}
@@ -811,6 +874,7 @@ function PredictionFormFields({ measurement }: { measurement?: ChildMeasurement 
               )}
             />
             <WeightField
+              limits={PARENT_LIMITS.weightKg}
               valueKg={motherWeight}
               onChangeKg={setMotherWeight}
               units={units}
@@ -822,6 +886,7 @@ function PredictionFormFields({ measurement }: { measurement?: ChildMeasurement 
               )}
             />
             <WeightField
+              limits={PARENT_LIMITS.weightKg}
               valueKg={fatherWeight}
               onChangeKg={setFatherWeight}
               units={units}
@@ -858,25 +923,8 @@ function PredictionFormFields({ measurement }: { measurement?: ChildMeasurement 
             />
           </Section>
         )}
+        </>}
 
-
-        {error && (
-          <p
-            role="alert"
-            className="rounded-md border border-danger-600/20 bg-danger-50 px-4 py-3 text-sm text-danger-700"
-          >
-            {error}
-          </p>
-        )}
-
-        <div className="flex flex-col gap-3 pt-2">
-          <Button type="submit" size="lg" fullWidth disabled={loading || Boolean(measurement && !selectedChild)}>
-            {loading ? t.form.calculating : t.form.submit}
-          </Button>
-          <p className="text-center text-xs text-text-muted">
-            {t.common.disclaimer}
-          </p>
-        </div>
       </form>
     </div>
   );

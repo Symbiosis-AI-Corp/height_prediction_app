@@ -1,4 +1,6 @@
-import { useState } from "react";
+import { useEffect, useState } from "react";
+import { useAuth } from "@clerk/clerk-expo";
+import { fetchParentDefaults } from "@notch/core";
 import { ScrollView, StyleSheet, Text, View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 
@@ -73,6 +75,18 @@ export default function BirthScreen() {
   const [weightKg, setWeightKg] = useState("");
   const [motherHeight, setMotherHeight] = useState("");
   const [fatherHeight, setFatherHeight] = useState("");
+  const { isSignedIn } = useAuth();
+
+  useEffect(() => {
+    if (!isSignedIn) return;
+    let active = true;
+    fetchParentDefaults().then(defaults => {
+      if (!active || !defaults) return;
+      setMotherHeight(current => current || String(defaults.motherHeightCm ?? ""));
+      setFatherHeight(current => current || String(defaults.fatherHeightCm ?? ""));
+    }).catch(() => {});
+    return () => { active = false; };
+  }, [isSignedIn]);
   const [ethnicities, setEthnicities] = useState<string[]>([]);
   const [error, setError] = useState<string | null>(null);
   const [result, setResult] = useState<BirthPrediction | null>(null);
@@ -257,6 +271,7 @@ export default function BirthScreen() {
             )}
           />
           <WeightField
+            limits={BIRTH_LIMITS.weightKg}
             valueKg={weightKg}
             onChangeKg={setWeightKg}
             units={units}
@@ -275,6 +290,7 @@ export default function BirthScreen() {
 
       <Section title={t.birth.parentsLegend} description={t.birth.parentsHelp}>
         <HeightField
+          limits={PARENT_LIMITS.heightCm}
           valueCm={motherHeight}
           onChangeCm={setMotherHeight}
           units={units}
@@ -284,6 +300,7 @@ export default function BirthScreen() {
           placeholder={t.common.egPlaceholder(units === "imperial" ? "5" : "165")}
         />
         <HeightField
+          limits={PARENT_LIMITS.heightCm}
           valueCm={fatherHeight}
           onChangeCm={setFatherHeight}
           units={units}

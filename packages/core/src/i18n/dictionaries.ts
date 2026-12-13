@@ -141,6 +141,7 @@ const en = {
   },
 
   form: {
+    optionalDetails: (open: boolean): string => open ? "Hide parent details and ethnicity" : "Parent details and ethnicity (optional)",
     title: "Growth prediction",
     subtitle:
       "Enter your child's measurements for an ML prediction. Add parent heights to also get an LLM-based estimate.",
@@ -834,6 +835,7 @@ const zhCN: Dictionary = {
   },
 
   form: {
+    optionalDetails: (open: boolean) => open ? "隐藏父母资料和族裔" : "父母资料和族裔（可选）",
     title: "成长预测",
     subtitle:
       "输入孩子的身体数据以获得机器学习预测。填写父母身高还可获得基于大语言模型的估算。",

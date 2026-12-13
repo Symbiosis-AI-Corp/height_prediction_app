@@ -5,6 +5,9 @@ import { useEffect, useRef, useState } from "react";
 import {
   CHILD_LIMITS,
   INCHES_PER_FOOT,
+  BIRTH_LIMITS,
+  formatHeight,
+  formatWeight,
   cmFromFeetInches,
   cmToInches,
   feetInchesFromCm,
@@ -74,6 +77,13 @@ const trimWeight = (value: number): string => String(Number(value.toFixed(1)));
 
 type Parts = { feet: string; inches: string };
 
+type Limits = { min: number; max: number };
+
+function rangeError(value: string, { min, max }: Limits, hint: string) {
+  const number = Number(value);
+  return value.trim() !== "" && (!Number.isFinite(number) || number < min || number > max) ? hint : null;
+}
+
 type HeightFieldProps = {
   /** Height in centimetres, as text. Empty string for a blank field. */
   valueCm: string;
@@ -84,6 +94,8 @@ type HeightFieldProps = {
   groupLabel: string;
   hint?: React.ReactNode;
   placeholder?: string;
+  limits?: Limits;
+  autoFocus?: boolean;
   required?: boolean;
 };
 
@@ -96,8 +108,13 @@ export function HeightField({
   groupLabel,
   hint,
   placeholder,
+  limits = CHILD_LIMITS.heightCm,
+  autoFocus,
   required,
 }: HeightFieldProps) {
+  const formatLimit = (n: number) => formatHeight(n, units, t);
+  const range = t.form.heightOutOfRange(formatLimit(limits.min), formatLimit(limits.max));
+  const error = rangeError(valueCm, limits, range);
   const [parts, setParts] = useConvertedInput<Parts>(
     valueCm,
     (cm) => {
@@ -119,14 +136,15 @@ export function HeightField({
 
   if (units === "metric") {
     return (
-      <Field label={metricLabel(t.units.cm)} hint={hint}>
+      <Field label={metricLabel(t.units.cm)} hint={error ? hint : <>{hint}{hint && <br />}{range}</>} error={error}>
         {({ id }) => (
           <Input
+            autoFocus={autoFocus}
             id={id}
             type="number"
-            min={CHILD_LIMITS.heightCm.min}
-            max={CHILD_LIMITS.heightCm.max}
-            step={0.1}
+            min={limits.min}
+            max={limits.max}
+            step="any"
             required={required}
             value={valueCm}
             placeholder={placeholder}
@@ -142,15 +160,16 @@ export function HeightField({
       <legend className="mb-1.5 text-sm font-medium text-text-primary">
         {groupLabel}
       </legend>
-      {hint && (
+      {(hint || !error) && (
         <p className="mb-1.5 text-xs leading-relaxed text-text-secondary">
-          {hint}
+          {hint}{hint && !error && <br />}{!error && range}
         </p>
       )}
       <div className="grid grid-cols-2 gap-4">
         <Field label={t.units.heightFeetPart}>
           {({ id }) => (
             <Input
+              autoFocus={autoFocus}
               id={id}
               type="number"
               min={0}
@@ -161,13 +180,13 @@ export function HeightField({
             />
           )}
         </Field>
-        <Field label={t.units.heightInchesPart}>
+        <Field label={t.units.heightInchesPart} error={error}>
           {({ id }) => (
             <Input
               id={id}
               type="number"
               min={0}
-              max={INCHES_PER_FOOT - 1}
+              max={INCHES_PER_FOOT - 0.1}
               step={0.1}
               value={parts.inches}
               onChange={(e) => setParts({ ...parts, inches: e.target.value })}
@@ -188,6 +207,7 @@ type WeightFieldProps = {
   label: (unit: string) => string;
   hint?: React.ReactNode;
   placeholder?: string;
+  limits?: Limits;
   required?: boolean;
 };
 
@@ -199,8 +219,12 @@ export function WeightField({
   label,
   hint,
   placeholder,
+  limits = CHILD_LIMITS.weightKg,
   required,
 }: WeightFieldProps) {
+  const formatLimit = (n: number) => formatWeight(n, units, t);
+  const range = t.form.weightOutOfRange(formatLimit(limits.min), formatLimit(limits.max));
+  const error = rangeError(valueKg, limits, range);
   const [display, setDisplay] = useConvertedInput<string>(
     valueKg,
     (kg) => (kg.trim() === "" ? "" : trimWeight(kgToPounds(Number(kg) || 0))),
@@ -212,13 +236,14 @@ export function WeightField({
   const imperial = units === "imperial";
 
   return (
-    <Field label={label(weightUnitLabel(units, t))} hint={hint}>
+    <Field label={label(weightUnitLabel(units, t))} hint={error ? hint : <>{hint}{hint && <br />}{range}</>} error={error}>
       {({ id }) => (
         <Input
           id={id}
           type="number"
-          min={0}
-          step={0.1}
+          min={imperial ? 0 : limits.min}
+          max={imperial ? undefined : limits.max}
+          step="any"
           required={required}
           value={imperial ? display : valueKg}
           placeholder={placeholder}
@@ -240,6 +265,7 @@ type LengthFieldProps = {
   label: (unit: string) => string;
   hint?: React.ReactNode;
   placeholder?: string;
+  limits?: Limits;
 };
 
 /**
@@ -257,7 +283,11 @@ export function LengthField({
   label,
   hint,
   placeholder,
+  limits = BIRTH_LIMITS.lengthCm,
 }: LengthFieldProps) {
+  const formatLimit = (n: number) => units === "imperial" ? `${trimWeight(cmToInches(n))} ${t.units.in}` : formatHeight(n, units, t);
+  const range = t.form.heightOutOfRange(formatLimit(limits.min), formatLimit(limits.max));
+  const error = rangeError(valueCm, limits, range);
   const [display, setDisplay] = useConvertedInput<string>(
     valueCm,
     (cm) => (cm.trim() === "" ? "" : trimWeight(cmToInches(Number(cm) || 0))),
@@ -269,13 +299,14 @@ export function LengthField({
   const imperial = units === "imperial";
 
   return (
-    <Field label={label(imperial ? t.units.in : t.units.cm)} hint={hint}>
+    <Field label={label(imperial ? t.units.in : t.units.cm)} hint={error ? hint : <>{hint}{hint && <br />}{range}</>} error={error}>
       {({ id }) => (
         <Input
           id={id}
           type="number"
-          min={0}
-          step={0.1}
+          min={imperial ? 0 : limits.min}
+          max={imperial ? undefined : limits.max}
+          step="any"
           value={imperial ? display : valueCm}
           placeholder={placeholder}
           onChange={(e) =>

@@ -217,6 +217,7 @@ export function ChildForm({ childId }: Props) {
           />
         </View>
         <HeightField
+          limits={PARENT_LIMITS.heightCm}
           valueCm={motherHeight}
           onChangeCm={setMotherHeight}
           units={units}
@@ -226,6 +227,7 @@ export function ChildForm({ childId }: Props) {
           placeholder={parentPlaceholder(parentDefaults?.motherHeightCm, "165")}
         />
         <HeightField
+          limits={PARENT_LIMITS.heightCm}
           valueCm={fatherHeight}
           onChangeCm={setFatherHeight}
           units={units}
