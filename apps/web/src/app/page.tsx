@@ -2,8 +2,6 @@ import type { Metadata } from "next";
 import { permanentRedirect } from "next/navigation";
 
 import { AppPromoPageClient } from "@/components/AppPromoPageClient";
-import { DisplayAd } from "@/components/DisplayAd";
-import { adsensePublisher, adsenseSlot } from "@/lib/adsense";
 
 /** App Store Connect app ID for ai.heightmaxxing.app. */
 const APP_STORE_ID = "6832359535";
@@ -51,10 +49,6 @@ export default async function HomePage({
     <AppPromoPageClient
       appStoreUrl={`https://apps.apple.com/app/id${APP_STORE_ID}`}
       playStoreUrl={PLAY_STORE_URL}
-    >
-      {adsensePublisher && adsenseSlot && (
-        <DisplayAd publisher={adsensePublisher} slot={adsenseSlot} />
-      )}
-    </AppPromoPageClient>
+    />
   );
 }

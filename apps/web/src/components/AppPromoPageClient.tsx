@@ -4,6 +4,7 @@ import Image from "next/image";
 import Link from "next/link";
 
 import { useI18n } from "@/lib/i18n/context";
+import { growthGuides, guideLabels } from "@/lib/growth-guides";
 
 /**
  * Public homepage for the web and mobile apps.
@@ -92,11 +93,9 @@ function Phone({ src, alt, preload = false }: { src: string; alt: string; preloa
 export function AppPromoPageClient({
   appStoreUrl,
   playStoreUrl,
-  children,
 }: {
   appStoreUrl: string;
   playStoreUrl: string;
-  children?: React.ReactNode;
 }) {
   const { locale } = useI18n();
   const c = COPY[locale] ?? COPY.en;
@@ -158,7 +157,21 @@ export function AppPromoPageClient({
         </div>
       </section>
 
-      {children}
+      <section className="mx-auto max-w-5xl px-4 pb-16" aria-labelledby="growth-guides">
+        <h2 id="growth-guides" className="mb-6 text-2xl font-bold text-text-primary">
+          {guideLabels[locale].title}
+        </h2>
+        <ul className="grid gap-4 sm:grid-cols-3">
+          {growthGuides.map(({ slug, copy }) => (
+            <li key={slug}>
+              <Link href={`/guides/${slug}`} className="block h-full rounded-xl border border-border bg-surface p-5 hover:border-primary-500">
+                <h3 className="font-semibold text-primary-700 underline underline-offset-2">{copy[locale].title}</h3>
+                <p className="mt-2 text-sm leading-relaxed text-text-secondary">{copy[locale].description}</p>
+              </Link>
+            </li>
+          ))}
+        </ul>
+      </section>
 
       {/* Features */}
       <section className="border-y border-border bg-surface">
