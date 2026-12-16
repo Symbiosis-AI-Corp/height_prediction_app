@@ -134,7 +134,7 @@ export function ChildrenPageClient() {
                       </p>
                     )}
                   </div>
-                  <div className="flex flex-col gap-2">
+                  <div className="flex shrink-0 flex-col items-end gap-2">
                     <button
                       type="button"
                       onClick={() => router.push(`/assessment?child=${child.id}`)}
