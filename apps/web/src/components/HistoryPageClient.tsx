@@ -146,6 +146,14 @@ export function HistoryPageClient({ measurementChildId }: { measurementChildId?:
         </header>
 
         {measurementForm}
+        {child && (
+          <Link
+            href={`/history/growth-rate/${encodeURIComponent(child.id)}`}
+            className="inline-block text-sm font-medium text-primary-700 underline underline-offset-2"
+          >
+            {locale === "zh-CN" ? "生长速度分析（高级版）" : "Growth rate analysis · Premium"}
+          </Link>
+        )}
         {loading && <p className="text-sm text-text-secondary">{t.history.loading}</p>}
         {error && <p className="text-sm text-danger-700">{error}</p>}
 
