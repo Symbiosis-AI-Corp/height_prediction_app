@@ -4,12 +4,39 @@ import { useState } from "react";
 import { useClerk } from "@clerk/nextjs";
 
 import { deleteAccount } from "@notch/core";
-import { useTranslations } from "@/lib/i18n/context";
+import { useI18n } from "@/lib/i18n/context";
 import { displayError } from "@notch/core";
 import { ParentDefaultsForm } from "@/components/ParentDefaultsForm";
 
-export function AccountPageClient() {
-  const t = useTranslations();
+const PREMIUM_COPY = {
+  en: {
+    title: "Premium subscription",
+    active: "Active · Stripe sandbox",
+    inactive: "No active Premium subscription",
+    disabled: "Premium subscriptions are currently unavailable.",
+    unavailable: "Couldn’t check your subscription status. Refresh to try again.",
+    subscribe: "Subscribe to Premium (test mode)",
+    sandbox: "Stripe test checkout uses test payment details.",
+    pending: "Stripe is confirming your subscription. Refresh this page in a moment.",
+  },
+  "zh-CN": {
+    title: "高级版订阅",
+    active: "已开通 · Stripe 测试环境",
+    inactive: "暂无有效的高级版订阅",
+    disabled: "暂时无法订阅高级版。",
+    unavailable: "无法查询订阅状态，请刷新后重试。",
+    subscribe: "订阅高级版（测试模式）",
+    sandbox: "Stripe 测试结账使用测试付款信息。",
+    pending: "Stripe 正在确认订阅，请稍后刷新此页面。",
+  },
+} as const;
+
+export function AccountPageClient({ premiumStatus, checkoutReturned }: {
+  premiumStatus: "active" | "inactive" | "disabled" | "unavailable";
+  checkoutReturned: boolean;
+}) {
+  const { t, locale } = useI18n();
+  const premium = PREMIUM_COPY[locale];
   const { signOut } = useClerk();
   const [confirmation, setConfirmation] = useState("");
   const [deleting, setDeleting] = useState(false);
@@ -43,6 +70,22 @@ export function AccountPageClient() {
         </h1>
         <p className="text-sm text-text-secondary">{t.account.subtitle}</p>
       </header>
+
+      <section id="premium" className="space-y-3 rounded-lg border border-border bg-surface p-5"
+        aria-labelledby="premium-heading">
+        <h2 id="premium-heading" className="text-sm font-medium text-text-primary">{premium.title}</h2>
+        <p className="text-sm text-text-secondary">{premium[premiumStatus]}</p>
+        {premiumStatus === "inactive" && (checkoutReturned ? (
+          <p role="status" className="text-sm text-text-secondary">{premium.pending}</p>
+        ) : (
+          <form action="/api/billing/checkout" method="post" className="space-y-2">
+            <button type="submit" className="rounded-md bg-primary-700 px-4 py-2 text-sm font-medium text-white">
+              {premium.subscribe}
+            </button>
+            <p className="text-xs text-text-secondary">{premium.sandbox}</p>
+          </form>
+        ))}
+      </section>
 
       {/*
         Collected at sign-up, but that step is skippable and people move house,

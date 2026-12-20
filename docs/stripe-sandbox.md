@@ -19,7 +19,7 @@ stripe listen --events customer.subscription.created,customer.subscription.updat
 
 For a deployed preview, register `/api/billing/webhook` in the sandbox with the same event list. Stripe must be able to reach that endpoint without signing into the app or Vercel. Use the deployed endpoint's signing secret for that preview.
 
-Sign in and open `/account/billing`. Complete Checkout with [Stripe test card details](https://docs.stripe.com/testing). After the webhook is delivered, refresh the page and verify that Sandbox Premium is active. Cancel the test subscription immediately in the Stripe Dashboard and verify that a subsequent refresh shows inactive. Also verify that granting access requires successful billing events even if you open the return URL directly.
+Sign in and open **Premium subscription** on `/account`. Complete Checkout with [Stripe test card details](https://docs.stripe.com/testing). After the webhook is delivered, refresh the Account page and verify that Sandbox Premium is active. Cancel the test subscription immediately in the Stripe Dashboard and verify that a subsequent refresh shows inactive. Also verify that granting access requires successful billing events even if you open the return URL directly.
 
 Before deploying the web measurement features, apply the **Optional measurement weights and photo estimates** block in [setup.sql](../apps/web/supabase/setup.sql) through the Supabase SQL Editor. Existing height-only and weight entries remain valid.
 
