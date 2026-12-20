@@ -22,7 +22,7 @@ import { displayError } from "@notch/core";
 import { Card, GrowthChart } from "@/components/ui";
 import { MeasurementHistory } from "@/components/MeasurementHistory";
 
-export function HistoryPageClient({ measurementChildId }: { measurementChildId?: string }) {
+export function HistoryPageClient({ measurementChildId, openMeasurement }: { measurementChildId?: string; openMeasurement?: boolean }) {
   const router = useRouter();
   const { locale, t } = useI18n();
   const { units } = useUnits();
@@ -51,13 +51,13 @@ export function HistoryPageClient({ measurementChildId }: { measurementChildId?:
   const actionClass = "text-xs font-medium text-primary-700 hover:text-primary-800";
   const deleteClass = "text-xs text-text-muted hover:text-danger-600 disabled:opacity-50";
 
-  return <MeasurementHistory measurementChildId={measurementChildId} renderHistory={(measurementForm, selection) => {
+  return <MeasurementHistory measurementChildId={measurementChildId} openMeasurement={openMeasurement} renderHistory={(measurementForm, selection) => {
     const measurements = selection === "guest" ? undefined : selection;
     const child = measurements?.child;
     const selectedPredictions = child
       ? predictions.filter(row => row.childId === child.id)
       : selection === "guest" ? predictions.filter(row => row.childId == null) : [];
-    const measured = measurements?.records.toReversed().map(row => ({
+    const measured = measurements?.records.filter(row => row.kind !== "photo_estimate").toReversed().map(row => ({
       ageYears: ageAtMeasurement(measurements.child.dateOfBirth, row.measuredOn),
       heightCm: row.heightCm,
     })) ?? [];
@@ -85,6 +85,7 @@ export function HistoryPageClient({ measurementChildId }: { measurementChildId?:
           t.common.years(prediction.currentAgeYears),
         ].filter(Boolean).join(" · "),
         heightCm: prediction.heightCm,
+        photoEstimate: false,
         predicted: prediction.predHeightCm == null ? null
           : t.history.predictedHeight(formatHeight(prediction.predHeightCm, units, t)),
         llm: prediction.llmPredHeightCm == null ? null
@@ -108,8 +109,10 @@ export function HistoryPageClient({ measurementChildId }: { measurementChildId?:
         key: `measurement-${row.id}`,
         day: row.measuredOn,
         timestamp: 0,
-        title: `${measurements.child.displayName} · ${t.measurements.title}`,
+        title: `${measurements.child.displayName} · ${row.kind === "photo_estimate"
+          ? (locale === "zh-CN" ? "照片估算" : "Photo estimate") : t.measurements.title}`,
         heightCm: row.heightCm,
+        photoEstimate: row.kind === "photo_estimate",
         predicted: null,
         llm: null,
         date: formatMeasurementDate(row.measuredOn, locale),
@@ -119,7 +122,7 @@ export function HistoryPageClient({ measurementChildId }: { measurementChildId?:
           row.timeOfDay && t.measurements.times[row.timeOfDay],
           row.setting && t.measurements.settings[row.setting],
         ].filter(Boolean),
-        action: (
+        action: row.kind === "photo_estimate" ? null : (
           <>
             <Link className={actionClass}
               href={`/assessment?${new URLSearchParams({ child: measurements.child.id, measurement: row.id })}`}>
@@ -149,12 +152,16 @@ export function HistoryPageClient({ measurementChildId }: { measurementChildId?:
 
         {measurementForm}
         {child && (
-          <Link
-            href={`/history/growth-rate/${encodeURIComponent(child.id)}`}
-            className="inline-block text-sm font-medium text-primary-700 underline underline-offset-2"
-          >
-            {locale === "zh-CN" ? "生长速度与 BMI" : "Growth rate and BMI"}
-          </Link>
+          <div className="flex flex-wrap gap-4">
+            <Link href={`/history/growth-rate/${encodeURIComponent(child.id)}`}
+              className="text-sm font-medium text-primary-700 underline underline-offset-2">
+              {locale === "zh-CN" ? "生长速度与 BMI" : "Growth rate and BMI"}
+            </Link>
+            <Link href={`/history/photo-measurement/${encodeURIComponent(child.id)}`}
+              className="text-sm font-medium text-primary-700 underline underline-offset-2">
+              {locale === "zh-CN" ? "照片测量（高级版）" : "Measure from photo · Premium"}
+            </Link>
+          </div>
         )}
         {loading && <p className="text-sm text-text-secondary">{t.history.loading}</p>}
         {error && <p className="text-sm text-danger-700">{error}</p>}
@@ -199,7 +206,8 @@ export function HistoryPageClient({ measurementChildId }: { measurementChildId?:
             {entries.map(entry => (
               <HistoryRecord key={entry.key} title={entry.title} action={entry.action} deleteAction={entry.deleteAction}>
                 <p className="mt-1 text-lg font-semibold text-text-primary">
-                  {t.history.measuredHeight(formatHeight(entry.heightCm, units, t))}
+                  {entry.photoEstimate ? formatHeight(entry.heightCm, units, t)
+                    : t.history.measuredHeight(formatHeight(entry.heightCm, units, t))}
                 </p>
                 {entry.predicted && <p className="text-sm text-text-secondary">{entry.predicted}</p>}
                 {entry.llm && <p className="text-sm text-accent-700">{entry.llm}</p>}

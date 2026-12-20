@@ -19,9 +19,10 @@ type MeasurementList = {
 
 type RenderHistory = (form: ReactNode, selection?: MeasurementList | "guest") => ReactNode;
 
-export function MeasurementHistory({ renderHistory, measurementChildId }: {
+export function MeasurementHistory({ renderHistory, measurementChildId, openMeasurement }: {
   renderHistory: RenderHistory;
   measurementChildId?: string;
+  openMeasurement?: boolean;
 }) {
   const { t } = useI18n();
   const [children, setChildren] = useState<ChildProfile[] | null>(null);
@@ -82,7 +83,7 @@ export function MeasurementHistory({ renderHistory, measurementChildId }: {
   }
 
   return (
-    <ChildMeasurements key={child.id} child={child} openOnLoad={child.id === measurementChildId && child.id === selectedId} renderHistory={(form, measurements) =>
+    <ChildMeasurements key={child.id} child={child} openOnLoad={Boolean(openMeasurement && child.id === measurementChildId && child.id === selectedId)} renderHistory={(form, measurements) =>
       renderHistory(card(<>{selector}{form}</>), measurements)}
     />
   );
@@ -114,7 +115,7 @@ function ChildMeasurements({ child, renderHistory, openOnLoad }: {
   useEffect(() => {
     let active = true;
     const pendingRevision = revision.current;
-    fetchMeasurements(child.id).then(rows => {
+    fetchMeasurements(child.id, true).then(rows => {
       if (active && revision.current === pendingRevision) {
         setRecords(rows);
         setLoadFailed(false);

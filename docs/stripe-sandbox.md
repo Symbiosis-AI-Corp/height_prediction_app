@@ -21,6 +21,8 @@ For a deployed preview, register `/api/billing/webhook` in the sandbox with the 
 
 Sign in and open `/account/billing`. Complete Checkout with [Stripe test card details](https://docs.stripe.com/testing). After the webhook is delivered, refresh the page and verify that Sandbox Premium is active. Cancel the test subscription immediately in the Stripe Dashboard and verify that a subsequent refresh shows inactive. Also verify that granting access requires successful billing events even if you open the return URL directly.
 
-Before deploying the weight form, apply the optional measurement weights block in [setup.sql](../apps/web/supabase/setup.sql) through the Supabase SQL Editor. It replaces the previous constraint that required measurement-only weight to be null. Existing height-only entries remain valid.
+Before deploying the web measurement features, apply the **Optional measurement weights and photo estimates** block in [setup.sql](../apps/web/supabase/setup.sql) through the Supabase SQL Editor. Existing height-only and weight entries remain valid.
 
 Open **Growth rate and BMI** from a child's History. The latest same-day height and weight screening is available to signed-in users. Sandbox Premium unlocks the comparison across dates and the on-demand AI explanation. Explanations use the existing server-side `OPENAI_API_KEY` and shared AI usage limits.
+
+Open **Measure from photo** from a child's History. Use a synthetic test image with the top and base of an upright reference and the top and base of a taller target at the same floor level. Mark all four points, review the estimate, and save it. History and CSV identify the entry as a photo estimate. The browser keeps the image locally, and the server stores the confirmed height and date. Photo estimates stay out of growth-rate and BMI calculations.

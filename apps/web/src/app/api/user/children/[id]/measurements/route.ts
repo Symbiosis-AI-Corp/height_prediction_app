@@ -11,7 +11,7 @@ import { getOwnedChild } from "@/lib/owned-child";
 import { getSupabase } from "@/lib/supabase";
 
 type Context = { params: Promise<{ id: string }> };
-const columns = "id,childId,heightCm,weightKg,measuredOn,timeOfDay,setting";
+const columns = "id,childId,kind,heightCm,weightKg,measuredOn,timeOfDay,setting";
 
 async function handle(request: Request, { params }: Context) {
   const { user, errorResponse } = await requireDbUser();
@@ -23,9 +23,11 @@ async function handle(request: Request, { params }: Context) {
     if (!child) return Response.json({ error: "Child not found" }, { status: 404 });
 
     const table = getSupabase().from("Prediction");
-    const id = new URL(request.url).searchParams.get("id");
+    const params = new URL(request.url).searchParams;
+    const id = params.get("id");
     if (request.method === "GET") {
-      const query = table.select(columns).eq("userId", user.id).eq("childId", childId).eq("kind", "measurement");
+      const kinds = params.get("includePhoto") === "1" ? ["measurement", "photo_estimate"] : ["measurement"];
+      const query = table.select(columns).eq("userId", user.id).eq("childId", childId).in("kind", kinds);
       if (id) {
         const { data, error } = await query.eq("id", id).maybeSingle();
         if (error) throw error;
@@ -40,7 +42,7 @@ async function handle(request: Request, { params }: Context) {
     if (request.method === "DELETE") {
       if (!id) return Response.json({ error: "Measurement ID required" }, { status: 400 });
       const { error } = await table.delete()
-        .eq("userId", user.id).eq("childId", childId).eq("kind", "measurement").eq("id", id);
+        .eq("userId", user.id).eq("childId", childId).in("kind", ["measurement", "photo_estimate"]).eq("id", id);
       if (error) throw error;
       return new Response(null, { status: 204 });
     }

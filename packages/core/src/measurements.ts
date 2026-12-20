@@ -13,7 +13,7 @@ export type MeasurementInput = {
   setting: typeof MEASUREMENT_SETTINGS[number] | null;
 };
 
-export type ChildMeasurement = MeasurementInput & { id: string; childId: string };
+export type ChildMeasurement = MeasurementInput & { id: string; childId: string; kind?: "measurement" | "photo_estimate" };
 
 export function measurementDate(date = new Date()): string {
   return [date.getFullYear(), date.getMonth() + 1, date.getDate()]
@@ -44,8 +44,9 @@ export function ageAtMeasurement(dateOfBirth: string, measuredOn: string): numbe
   return (Date.parse(measuredOn) - Date.parse(dateOfBirth.slice(0, 10))) / (365.2425 * 86_400_000);
 }
 
-export async function fetchMeasurements(childId: string): Promise<ChildMeasurement[]> {
-  const res = await apiFetch(`/api/user/children/${encodeURIComponent(childId)}/measurements`);
+export async function fetchMeasurements(childId: string, includePhoto = false): Promise<ChildMeasurement[]> {
+  const query = includePhoto ? "?includePhoto=1" : "";
+  const res = await apiFetch(`/api/user/children/${encodeURIComponent(childId)}/measurements${query}`);
   if (!res.ok) throw new GenericRequestError("GET /measurements failed", res.status);
   return res.json();
 }
