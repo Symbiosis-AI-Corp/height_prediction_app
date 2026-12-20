@@ -137,6 +137,10 @@ export default async function GrowthRatePage({ params }: { params: Promise<{ id:
       <section className="space-y-4 rounded-lg border border-border bg-surface p-5">
         <h1 className="text-2xl font-semibold">{copy.title}</h1>
         <p className="text-text-secondary">{child.displayName}</p>
+        <Link href={`/history/growth-rate/${encodeURIComponent(child.id)}/chat`}
+          className="inline-block text-sm font-medium text-primary-700 underline underline-offset-2">
+          {locale === "zh-CN" ? "生长问答（高级版）" : "Growth Chat · Premium"}
+        </Link>
         {premium ? (
           <GrowthRateReport userId={user.id} childId={child.id} locale={locale} />
         ) : (
