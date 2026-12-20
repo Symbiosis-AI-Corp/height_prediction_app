@@ -2,16 +2,18 @@ import { cookies } from "next/headers";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { formatMeasurementDate, LOCALE_COOKIE, resolveLocale } from "@notch/core";
+import { WeightExplanation } from "@/components/WeightExplanation";
 import { getOrCreateDbUser } from "@/lib/auth";
 import { getSandboxBilling, hasSandboxPremium } from "@/lib/billing";
 import { getOwnedChild } from "@/lib/owned-child";
 import { getSupabase } from "@/lib/supabase";
+import { readWeightReport } from "@/lib/weight-report";
 
 const COPY = {
   en: {
     back: "Back to History",
     title: "Growth rate analysis",
-    locked: "Premium unlocks an analysis of height change between your earliest and latest logged measurements.",
+    locked: "Premium unlocks height and weight trends across dates, plus an AI explanation of the weight report.",
     billing: "Open sandbox billing",
     unavailable: "Premium checkout is currently unavailable.",
     insufficient: "Log heights on at least two different dates to compare growth over time.",
@@ -23,11 +25,22 @@ const COPY = {
     lower: "The latest recorded height is lower. Check both measurements before interpreting the change.",
     note: "This report summarizes logged heights. If you have concerns about your child’s growth, discuss the measurements with their clinician.",
     source: "Reference on measuring growth over time",
+    weight: "Weight and BMI-for-age",
+    noWeight: "Add an optional weight to a logged height measurement in History to see basic interpretation.",
+    latest: "Latest paired measurement",
+    first: "Earliest paired measurement",
+    weightChange: "Weight change",
+    noTrend: "Log weight with height on two different dates to compare weight over time.",
+    bmi: "BMI",
+    bands: { below5: "Below the 5th percentile", "5to85": "5th to below the 85th percentile", "85to95": "85th to below the 95th percentile", "95plus": "95th percentile or above" },
+    outsideAge: "BMI-for-age screening is available from age 2 through 19.",
+    bmiNote: "BMI-for-age compares the paired measurements with a reference for the same age and sex. It is a screening measure. If you have concerns, share the recorded measurements with your child’s clinician.",
+    bmiSource: "CDC guide to interpreting BMI-for-age",
   },
   "zh-CN": {
     back: "返回历史记录",
     title: "生长速度分析",
-    locked: "高级版可分析最早和最近两次身高记录之间的变化。",
+    locked: "高级版提供跨日期的身高和体重趋势，以及体重报告的 AI 解读。",
     billing: "打开测试结账页面",
     unavailable: "高级版暂时无法购买。",
     insufficient: "请至少在两个不同日期记录身高，以比较一段时间内的生长情况。",
@@ -39,6 +52,17 @@ const COPY = {
     lower: "最近一次记录的身高较低。请先核对两次测量，再解读变化。",
     note: "本报告汇总已记录的身高。如果担心孩子的生长，请带上测量记录咨询医生。",
     source: "长期生长测量参考资料",
+    weight: "体重与年龄别 BMI",
+    noWeight: "在历史记录中给身高测量添加同日体重，即可查看基本解读。",
+    latest: "最近一次身高体重记录",
+    first: "最早一次身高体重记录",
+    weightChange: "体重变化",
+    noTrend: "请在两个不同日期同时记录体重和身高，以比较体重变化。",
+    bmi: "BMI",
+    bands: { below5: "低于第 5 百分位", "5to85": "第 5 百分位至低于第 85 百分位", "85to95": "第 85 百分位至低于第 95 百分位", "95plus": "第 95 百分位及以上" },
+    outsideAge: "年龄别 BMI 筛查适用于 2 至 19 岁。",
+    bmiNote: "年龄别 BMI 将同时测量的身高和体重与同年龄、同性别的参照数据比较，可用于筛查。如果有疑虑，请将记录提供给孩子的医生。",
+    bmiSource: "CDC 年龄别 BMI 解读指南",
   },
 } as const;
 
@@ -105,6 +129,8 @@ export default async function GrowthRatePage({ params }: { params: Promise<{ id:
   const copy = COPY[locale];
   const billingEnabled = Boolean(getSandboxBilling());
   const premium = billingEnabled && await hasSandboxPremium(user.id);
+  const weight = await readWeightReport(child, premium);
+  const number = new Intl.NumberFormat(locale, { maximumFractionDigits: 1 });
   return (
     <div className="w-full max-w-2xl space-y-4">
       <Link href="/history" className="text-sm font-medium underline">{copy.back}</Link>
@@ -123,6 +149,43 @@ export default async function GrowthRatePage({ params }: { params: Promise<{ id:
             ) : <p className="text-sm text-text-secondary">{copy.unavailable}</p>}
           </>
         )}
+      </section>
+      <section className="space-y-3 rounded-lg border border-border bg-surface p-5">
+        <h2 className="text-xl font-semibold">{copy.weight}</h2>
+        {weight ? (
+          <>
+            <dl className="grid gap-3 sm:grid-cols-2">
+              <div>
+                <dt className="text-sm text-text-secondary">{copy.latest}</dt>
+                <dd>{formatMeasurementDate(weight.end.measuredOn, locale)} · {number.format(weight.end.weightKg)} kg</dd>
+              </div>
+              <div>
+                <dt className="text-sm text-text-secondary">{copy.bmi}</dt>
+                <dd>{number.format(weight.bmi)} kg/m² · {weight.band ? copy.bands[weight.band] : copy.outsideAge}</dd>
+              </div>
+              {weight.trend && (
+                <>
+                  <div>
+                    <dt className="text-sm text-text-secondary">{copy.first}</dt>
+                    <dd>{formatMeasurementDate(weight.trend.start.measuredOn, locale)} · {number.format(weight.trend.start.weightKg)} kg</dd>
+                  </div>
+                  <div>
+                    <dt className="text-sm text-text-secondary">{copy.weightChange}</dt>
+                    <dd>{number.format(weight.trend.changeKg)} kg</dd>
+                  </div>
+                  <div>
+                    <dt className="text-sm text-text-secondary">{copy.days}</dt>
+                    <dd>{number.format(weight.trend.days)}</dd>
+                  </div>
+                </>
+              )}
+            </dl>
+            <p className="text-sm text-text-secondary">{copy.bmiNote}</p>
+            <a href="https://www.cdc.gov/growth-chart-training/hcp/using-bmi/plotting-interpreting-bmi.html"
+              className="inline-block text-sm underline">{copy.bmiSource}</a>
+            {premium && (weight.trend ? <WeightExplanation key={locale} childId={child.id} /> : <p>{copy.noTrend}</p>)}
+          </>
+        ) : <p>{copy.noWeight}</p>}
       </section>
     </div>
   );

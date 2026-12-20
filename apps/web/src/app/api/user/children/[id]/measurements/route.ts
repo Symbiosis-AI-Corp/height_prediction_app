@@ -2,6 +2,7 @@ import {
   ageAtMeasurement,
   isMeasurementDate,
   isMeasurementHeight,
+  isMeasurementWeight,
   MEASUREMENT_SETTINGS,
   MEASUREMENT_TIMES,
 } from "@notch/core";
@@ -10,7 +11,7 @@ import { getOwnedChild } from "@/lib/owned-child";
 import { getSupabase } from "@/lib/supabase";
 
 type Context = { params: Promise<{ id: string }> };
-const columns = "id,childId,heightCm,measuredOn,timeOfDay,setting";
+const columns = "id,childId,heightCm,weightKg,measuredOn,timeOfDay,setting";
 
 async function handle(request: Request, { params }: Context) {
   const { user, errorResponse } = await requireDbUser();
@@ -45,19 +46,23 @@ async function handle(request: Request, { params }: Context) {
     }
 
     const body = await request.json().catch(() => null);
-    const { heightCm, measuredOn, timeOfDay = null, setting = null } = body ?? {};
+    const { heightCm, weightKg, measuredOn, timeOfDay = null, setting = null } = body ?? {};
     const birth = child.dateOfBirth.slice(0, 10);
     // A calendar date can already be tomorrow in the user's time zone.
     const latestDate = new Date(Date.now() + 14 * 60 * 60 * 1000).toISOString().slice(0, 10);
     if (!isMeasurementHeight(heightCm) || !isMeasurementDate(measuredOn) ||
         measuredOn < birth || measuredOn > latestDate ||
+        (weightKg !== undefined && weightKg !== null && !isMeasurementWeight(weightKg)) ||
         (timeOfDay !== null && !MEASUREMENT_TIMES.includes(timeOfDay)) ||
         (setting !== null && !MEASUREMENT_SETTINGS.includes(setting))) {
       return Response.json({ error: "Invalid measurement" }, { status: 400 });
     }
 
     const currentAgeYears = ageAtMeasurement(birth, measuredOn);
-    const values = { sex: child.sex, currentAgeYears, heightCm, measuredOn, timeOfDay, setting };
+    const values = {
+      sex: child.sex, currentAgeYears, heightCm, measuredOn, timeOfDay, setting,
+      ...(weightKg === undefined ? {} : { weightKg }),
+    };
     const editing = request.method === "PATCH";
     if (editing && !id) return Response.json({ error: "Measurement ID required" }, { status: 400 });
     const query = editing

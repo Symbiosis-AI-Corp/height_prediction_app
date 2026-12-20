@@ -220,15 +220,17 @@ ALTER TABLE "Prediction"
     ALTER COLUMN "predBmi" DROP NOT NULL,
     ALTER COLUMN "modelVersion" DROP NOT NULL;
 
+-- Optional measurement weights. Apply this block before deploying the web weight form.
 DO $$ BEGIN
-    IF NOT EXISTS (SELECT 1 FROM pg_constraint WHERE conrelid = '"Prediction"'::regclass AND conname = 'Prediction_kind_fields_check') THEN
-        ALTER TABLE "Prediction" ADD CONSTRAINT "Prediction_kind_fields_check" CHECK (
+    ALTER TABLE "Prediction" DROP CONSTRAINT IF EXISTS "Prediction_kind_fields_check";
+    IF NOT EXISTS (SELECT 1 FROM pg_constraint WHERE conrelid = '"Prediction"'::regclass AND conname = 'Prediction_kind_fields_v2_check') THEN
+        ALTER TABLE "Prediction" ADD CONSTRAINT "Prediction_kind_fields_v2_check" CHECK (
             ("kind" = 'prediction' AND "weightKg" IS NOT NULL AND "targetAgeYears" IS NOT NULL
                 AND "predHeightCm" IS NOT NULL AND "predWeightKg" IS NOT NULL
                 AND "predBmi" IS NOT NULL AND "modelVersion" IS NOT NULL)
             OR
             ("kind" = 'measurement' AND "measuredOn" IS NOT NULL AND "heightCm" BETWEEN 40 AND 220
-                AND "weightKg" IS NULL AND "targetAgeYears" IS NULL AND "predHeightCm" IS NULL
+                AND ("weightKg" IS NULL OR "weightKg" BETWEEN 2 AND 150) AND "targetAgeYears" IS NULL AND "predHeightCm" IS NULL
                 AND "predWeightKg" IS NULL AND "predBmi" IS NULL AND "modelVersion" IS NULL)
         );
     END IF;

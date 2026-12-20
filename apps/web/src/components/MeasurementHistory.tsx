@@ -4,11 +4,11 @@ import Link from "next/link";
 import { useEffect, useRef, useState, type FormEvent, type ReactNode } from "react";
 import {
   deleteMeasurement, fetchChildren, fetchMeasurements,
-  isMeasurementDate, isMeasurementHeight, measurementDate, MEASUREMENT_SETTINGS, MEASUREMENT_TIMES,
+  isMeasurementDate, isMeasurementHeight, isMeasurementWeight, measurementDate, MEASUREMENT_SETTINGS, MEASUREMENT_TIMES,
   saveMeasurement, type ChildMeasurement, type ChildProfile, type MeasurementInput,
 } from "@notch/core";
 
-import { Button, Card, Field, HeightField, Input, Select } from "@/components/ui";
+import { Button, Card, Field, HeightField, Input, Select, WeightField } from "@/components/ui";
 import { useI18n } from "@/lib/i18n/context";
 import { useUnits } from "@/lib/units/context";
 
@@ -93,11 +93,12 @@ function ChildMeasurements({ child, renderHistory, openOnLoad }: {
   renderHistory: RenderHistory;
   openOnLoad: boolean;
 }) {
-  const { t } = useI18n();
+  const { t, locale } = useI18n();
   const { units } = useUnits();
   const copy = t.measurements;
   const [records, setRecords] = useState<ChildMeasurement[] | null>(null);
   const [height, setHeight] = useState("");
+  const [weight, setWeight] = useState("");
   const [date, setDate] = useState(measurementDate);
   const [time, setTime] = useState<MeasurementInput["timeOfDay"]>(null);
   const [setting, setSetting] = useState<MeasurementInput["setting"]>(null);
@@ -126,18 +127,21 @@ function ChildMeasurements({ child, renderHistory, openOnLoad }: {
     event.preventDefault();
     if (busy) return;
     const heightCm = Number(height.trim().replace(",", "."));
-    if (!isMeasurementHeight(heightCm) || !isMeasurementDate(date) || date < birth || date > measurementDate()) {
+    const weightKg = weight.trim() ? Number(weight.trim().replace(",", ".")) : null;
+    if (!isMeasurementHeight(heightCm) || (weightKg !== null && !isMeasurementWeight(weightKg)) ||
+        !isMeasurementDate(date) || date < birth || date > measurementDate()) {
       setError(copy.invalid);
       return;
     }
     setBusy(true);
     setError("");
     try {
-      const record = await saveMeasurement(child.id, { heightCm, measuredOn: date, timeOfDay: time, setting }, editingId);
+      const record = await saveMeasurement(child.id, { heightCm, weightKg, measuredOn: date, timeOfDay: time, setting }, editingId);
       revision.current += 1;
       setRecords(rows => [record, ...(rows ?? []).filter(row => row.id !== record.id)]);
       setAttempt(value => value + 1);
       setHeight("");
+      setWeight("");
       setDate(measurementDate());
       setTime(null);
       setSetting(null);
@@ -152,6 +156,7 @@ function ChildMeasurements({ child, renderHistory, openOnLoad }: {
 
   function startEditing(row: ChildMeasurement, button: HTMLButtonElement) {
     setHeight(String(row.heightCm));
+    setWeight(row.weightKg == null ? "" : String(row.weightKg));
     setDate(row.measuredOn);
     setTime(row.timeOfDay);
     setSetting(row.setting);
@@ -182,6 +187,8 @@ function ChildMeasurements({ child, renderHistory, openOnLoad }: {
         <fieldset disabled={busy} className="space-y-3">
           <HeightField autoFocus valueCm={height} onChangeCm={setHeight} units={units} t={t}
             metricLabel={t.units.heightLabel} groupLabel={t.units.heightGroupLabel} required />
+          <WeightField valueKg={weight} onChangeKg={setWeight} units={units} t={t}
+            label={unit => locale === "zh-CN" ? `体重（${unit}，选填）` : `Weight (${unit}, optional)`} />
           <Field label={copy.date}>
             {({ id }) => <Input id={id} type="date" required min={birth} max={measurementDate()}
               value={date} onChange={event => setDate(event.target.value)} />}
@@ -213,6 +220,7 @@ function ChildMeasurements({ child, renderHistory, openOnLoad }: {
         if (editingId) {
           setEditingId(undefined);
           setHeight("");
+            setWeight("");
           setDate(measurementDate());
           setTime(null);
           setSetting(null);

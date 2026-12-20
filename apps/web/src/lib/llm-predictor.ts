@@ -22,6 +22,48 @@ import {
   type Locale,
   type StatureBand,
 } from "@notch/core";
+import type { BmiBand } from "@/lib/weight-report";
+
+export async function explainWeightReport(
+  facts: { bmi: number; band: BmiBand | null; days: number; changeKg: number },
+  locale: Locale,
+): Promise<string> {
+  const apiKey = process.env.OPENAI_API_KEY;
+  if (!apiKey) throw new LlmError("AI explanations are unavailable", 503);
+  const screeningRanges: Record<BmiBand, string> = {
+    below5: "below the 5th percentile",
+    "5to85": "from the 5th to below the 85th percentile",
+    "85to95": "from the 85th to below the 95th percentile",
+    "95plus": "at or above the 95th percentile",
+  };
+  const { band, ...measurements } = facts;
+
+  const response = await fetch(openAiUrl(), {
+    method: "POST",
+    headers: { "Content-Type": "application/json", Authorization: `Bearer ${apiKey}` },
+    body: JSON.stringify({
+      model: process.env.OPENAI_MODEL ?? DEFAULT_MODEL,
+      ...reasoningOptions(),
+      max_completion_tokens: 700,
+      messages: [
+        { role: "system", content: `Explain only the supplied measurements in at most three short, neutral sentences in ${LOCALE_LANGUAGE_NAMES[locale]}. Describe the BMI-for-age range in everyday language, without mentioning internal field names or using terms like "precomputed" and "screening band". If the range is null, say that a BMI-for-age comparison is unavailable. Explain that BMI-for-age is a screening measure and a weight change alone cannot determine health. Do not diagnose, invent percentiles, infer causes, give diet or weight targets, or suggest treatment. Families can share concerns with their child's clinician.` },
+        { role: "user", content: JSON.stringify({
+          ...measurements,
+          bmiForAgeRange: band === null ? null : screeningRanges[band],
+        }) },
+      ],
+    }),
+    signal: AbortSignal.timeout(TIMEOUT_MS),
+    cache: "no-store",
+  });
+  if (!response.ok) throw new LlmError("AI explanations are unavailable", 502);
+  const payload = await response.json();
+  const explanation: unknown = payload.choices?.[0]?.message?.content;
+  if (typeof explanation !== "string" || !explanation.trim() || explanation.length > 1500) {
+    throw new LlmError("AI explanation was unavailable", 502);
+  }
+  return explanation.trim();
+}
 
 /**
  * Overridable so the endpoint can be pointed at an Azure OpenAI deployment, a

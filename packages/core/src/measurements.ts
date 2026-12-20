@@ -7,6 +7,7 @@ export const MEASUREMENT_SETTINGS = ["home", "clinic", "other"] as const;
 
 export type MeasurementInput = {
   heightCm: number;
+  weightKg?: number | null;
   measuredOn: string;
   timeOfDay: typeof MEASUREMENT_TIMES[number] | null;
   setting: typeof MEASUREMENT_SETTINGS[number] | null;
@@ -27,6 +28,10 @@ export function isMeasurementDate(value: unknown): value is string {
 
 export function isMeasurementHeight(value: unknown): value is number {
   return typeof value === "number" && value >= CHILD_LIMITS.heightCm.min && value <= CHILD_LIMITS.heightCm.max;
+}
+
+export function isMeasurementWeight(value: unknown): value is number {
+  return typeof value === "number" && value >= CHILD_LIMITS.weightKg.min && value <= CHILD_LIMITS.weightKg.max;
 }
 
 export function formatMeasurementDate(date: string, locale: string): string {

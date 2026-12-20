@@ -8,6 +8,7 @@ import {
   fetchPredictionHistory,
   formatHeight,
   formatMeasurementDate,
+  formatWeight,
   heightInDisplayUnit,
   heightUnitLabel,
   measurementDate,
@@ -114,6 +115,7 @@ export function HistoryPageClient({ measurementChildId }: { measurementChildId?:
         date: formatMeasurementDate(row.measuredOn, locale),
         dateTime: row.measuredOn,
         details: [
+          row.weightKg == null ? null : formatWeight(row.weightKg, units, t),
           row.timeOfDay && t.measurements.times[row.timeOfDay],
           row.setting && t.measurements.settings[row.setting],
         ].filter(Boolean),
@@ -151,7 +153,7 @@ export function HistoryPageClient({ measurementChildId }: { measurementChildId?:
             href={`/history/growth-rate/${encodeURIComponent(child.id)}`}
             className="inline-block text-sm font-medium text-primary-700 underline underline-offset-2"
           >
-            {locale === "zh-CN" ? "生长速度分析（高级版）" : "Growth rate analysis · Premium"}
+            {locale === "zh-CN" ? "生长速度与 BMI" : "Growth rate and BMI"}
           </Link>
         )}
         {loading && <p className="text-sm text-text-secondary">{t.history.loading}</p>}

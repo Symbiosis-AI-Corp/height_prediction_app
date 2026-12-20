@@ -20,3 +20,7 @@ stripe listen --events customer.subscription.created,customer.subscription.updat
 For a deployed preview, register `/api/billing/webhook` in the sandbox with the same event list. Stripe must be able to reach that endpoint without signing into the app or Vercel. Use the deployed endpoint's signing secret for that preview.
 
 Sign in and open `/account/billing`. Complete Checkout with [Stripe test card details](https://docs.stripe.com/testing). After the webhook is delivered, refresh the page and verify that Sandbox Premium is active. Cancel the test subscription immediately in the Stripe Dashboard and verify that a subsequent refresh shows inactive. Also verify that granting access requires successful billing events even if you open the return URL directly.
+
+Before deploying the weight form, apply the optional measurement weights block in [setup.sql](../apps/web/supabase/setup.sql) through the Supabase SQL Editor. It replaces the previous constraint that required measurement-only weight to be null. Existing height-only entries remain valid.
+
+Open **Growth rate and BMI** from a child's History. The latest same-day height and weight screening is available to signed-in users. Sandbox Premium unlocks the comparison across dates and the on-demand AI explanation. Explanations use the existing server-side `OPENAI_API_KEY` and shared AI usage limits.
