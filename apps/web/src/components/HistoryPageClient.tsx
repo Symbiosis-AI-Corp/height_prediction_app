@@ -22,7 +22,11 @@ import { displayError } from "@notch/core";
 import { Card, GrowthChart } from "@/components/ui";
 import { MeasurementHistory } from "@/components/MeasurementHistory";
 
-export function HistoryPageClient({ measurementChildId, openMeasurement }: { measurementChildId?: string; openMeasurement?: boolean }) {
+export function HistoryPageClient({ measurementChildId, openMeasurement, paywallEnabled }: {
+  measurementChildId?: string;
+  openMeasurement?: boolean;
+  paywallEnabled: boolean;
+}) {
   const router = useRouter();
   const { locale, t } = useI18n();
   const { units } = useUnits();
@@ -159,7 +163,8 @@ export function HistoryPageClient({ measurementChildId, openMeasurement }: { mea
             </Link>
             <Link href={`/history/photo-measurement/${encodeURIComponent(child.id)}`}
               className="text-sm font-medium text-primary-700 underline underline-offset-2">
-              {locale === "zh-CN" ? "照片测量（高级版）" : "Measure from photo · Premium"}
+              {locale === "zh-CN" ? `照片测量${paywallEnabled ? "（高级版）" : ""}`
+                : `Measure from photo${paywallEnabled ? " · Premium" : ""}`}
             </Link>
           </div>
         )}

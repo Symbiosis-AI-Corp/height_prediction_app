@@ -1,14 +1,12 @@
 import { ageAtMeasurement, isMeasurementDate, isMeasurementHeight } from "@notch/core";
 import { requireDbUser } from "@/lib/auth";
-import { getSandboxBilling, hasSandboxPremium } from "@/lib/billing";
+import { canUsePremiumFeatures, isSameOriginFeatureRequest } from "@/lib/billing";
 import { getOwnedChild } from "@/lib/owned-child";
 import { estimatePhotoHeight } from "@/lib/photo-height";
 import { getSupabase } from "@/lib/supabase";
 
 export async function POST(request: Request, { params }: { params: Promise<{ id: string }> }) {
-  const billing = getSandboxBilling();
-  if (!billing) return new Response(null, { status: 404 });
-  if (request.headers.get("origin") !== billing.origin) return new Response(null, { status: 403 });
+  if (!isSameOriginFeatureRequest(request)) return new Response(null, { status: 403 });
   const { user, errorResponse } = await requireDbUser();
   if (errorResponse) return errorResponse;
 
@@ -16,7 +14,7 @@ export async function POST(request: Request, { params }: { params: Promise<{ id:
     const { id } = await params;
     const child = await getOwnedChild(user.id, id);
     if (!child) return new Response(null, { status: 404 });
-    if (!await hasSandboxPremium(user.id)) return new Response(null, { status: 403 });
+    if (!await canUsePremiumFeatures(user.id)) return new Response(null, { status: 403 });
 
     const body = await request.json().catch(() => null);
     const estimatedHeightCm = estimatePhotoHeight(body?.geometry);

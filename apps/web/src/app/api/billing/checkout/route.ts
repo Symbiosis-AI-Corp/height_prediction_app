@@ -1,7 +1,8 @@
 import { requireDbUser } from "@/lib/auth";
-import { getSandboxBilling, hasSandboxPremium } from "@/lib/billing";
+import { getSandboxBilling, hasSandboxPremium, isPremiumPaywallEnabled } from "@/lib/billing";
 
 export async function POST(request: Request) {
+  if (!isPremiumPaywallEnabled()) return Response.json({ error: "Subscriptions are paused" }, { status: 404 });
   const billing = getSandboxBilling();
   if (!billing) return Response.json({ error: "Sandbox billing is disabled" }, { status: 404 });
   if (request.headers.get("origin") !== billing.origin) {

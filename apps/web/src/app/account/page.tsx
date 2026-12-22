@@ -1,12 +1,13 @@
 import { AccountPageClient } from "@/components/AccountPageClient";
 import { getOrCreateDbUser } from "@/lib/auth";
-import { getSandboxBilling, hasSandboxPremium } from "@/lib/billing";
+import { getSandboxBilling, hasSandboxPremium, isPremiumPaywallEnabled } from "@/lib/billing";
 
 export default async function AccountPage({ searchParams }: {
   searchParams: Promise<{ checkout?: string }>;
 }) {
-  let premiumStatus: "active" | "inactive" | "disabled" | "unavailable" = "disabled";
-  if (getSandboxBilling()) {
+  const paywallEnabled = isPremiumPaywallEnabled();
+  let premiumStatus: "free" | "active" | "inactive" | "disabled" | "unavailable" = paywallEnabled ? "disabled" : "free";
+  if (paywallEnabled && getSandboxBilling()) {
     premiumStatus = "unavailable";
     try {
       const user = await getOrCreateDbUser();

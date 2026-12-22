@@ -1,7 +1,7 @@
 import type { Metadata } from "next";
-import { notFound } from "next/navigation";
+import { notFound, redirect } from "next/navigation";
 import { getOrCreateDbUser } from "@/lib/auth";
-import { getSandboxBilling, hasSandboxPremium } from "@/lib/billing";
+import { getSandboxBilling, hasSandboxPremium, isPremiumPaywallEnabled } from "@/lib/billing";
 
 export const metadata: Metadata = {
   title: "Sandbox billing | Heightmaxxing AI",
@@ -9,6 +9,7 @@ export const metadata: Metadata = {
 };
 
 export default async function SandboxBillingPage() {
+  if (!isPremiumPaywallEnabled()) redirect("/account#premium");
   if (!getSandboxBilling()) notFound();
   const user = await getOrCreateDbUser();
   if (!user) notFound();

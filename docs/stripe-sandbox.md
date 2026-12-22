@@ -6,6 +6,7 @@ Set these server-side variables in `apps/web/.env.local` or in the Vercel Previe
 
 | Variable | Value |
 | --- | --- |
+| `PREMIUM_PAYWALL_ENABLED` | `true` to test the paywall and new checkout. Leave unset for free access. |
 | `STRIPE_SECRET_KEY` | Sandbox API secret beginning with `sk_test_` |
 | `STRIPE_PRICE_ID` | Sandbox recurring price beginning with `price_` |
 | `STRIPE_WEBHOOK_SECRET` | Signing secret beginning with `whsec_` from the endpoint or local listener that sends the events |

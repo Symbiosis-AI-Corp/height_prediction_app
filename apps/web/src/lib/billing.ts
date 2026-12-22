@@ -1,6 +1,20 @@
 import Stripe from "stripe";
 import { getSupabase } from "@/lib/supabase";
 
+export function isPremiumPaywallEnabled(): boolean {
+  return process.env.PREMIUM_PAYWALL_ENABLED === "true";
+}
+
+export async function canUsePremiumFeatures(userId: string): Promise<boolean> {
+  return !isPremiumPaywallEnabled() || await hasSandboxPremium(userId);
+}
+
+export function isSameOriginFeatureRequest(request: Request): boolean {
+  const site = request.headers.get("sec-fetch-site");
+  if (site !== null) return site === "same-origin";
+  return request.headers.get("origin") === new URL(request.url).origin;
+}
+
 export function getSandboxBilling() {
   const key = process.env.STRIPE_SECRET_KEY;
   const priceId = process.env.STRIPE_PRICE_ID;

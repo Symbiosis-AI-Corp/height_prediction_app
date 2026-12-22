@@ -279,7 +279,7 @@ SET search_path = public
 AS $$
 DECLARE
     now_ts timestamptz := clock_timestamp();
-    window_start timestamptz;
+    target_window timestamptz;
     prior integer;
     next_count integer;
     allowed boolean;
@@ -294,12 +294,12 @@ BEGIN
         RAISE EXCEPTION 'invalid rate limit';
     END IF;
 
-    window_start := to_timestamp(
+    target_window := to_timestamp(
         floor(extract(epoch FROM now_ts) / p_window_seconds) * p_window_seconds
     );
 
     INSERT INTO api_rate_limits (bucket, window_start, count)
-    VALUES (p_bucket, window_start, 0)
+    VALUES (p_bucket, target_window, 0)
     ON CONFLICT (bucket) DO NOTHING;
 
     SELECT "count", api_rate_limits.window_start
@@ -312,23 +312,23 @@ BEGIN
         RAISE EXCEPTION 'rate limit bucket disappeared';
     END IF;
 
-    IF current_window IS DISTINCT FROM window_start THEN
+    IF current_window IS DISTINCT FROM target_window THEN
         prior := 0;
     END IF;
 
     IF prior + p_cost > p_limit THEN
         allowed := false;
         next_count := prior;
-        IF current_window IS DISTINCT FROM window_start THEN
+        IF current_window IS DISTINCT FROM target_window THEN
             UPDATE api_rate_limits
-               SET window_start = window_start, count = 0
+               SET window_start = target_window, count = 0
              WHERE bucket = p_bucket;
         END IF;
     ELSE
         allowed := true;
         next_count := prior + p_cost;
         UPDATE api_rate_limits
-           SET window_start = window_start, count = next_count
+           SET window_start = target_window, count = next_count
          WHERE bucket = p_bucket;
     END IF;
 
@@ -337,7 +337,7 @@ BEGIN
         'limit', p_limit,
         'remaining', GREATEST(p_limit - next_count, 0),
         'count', next_count,
-        'reset_at', window_start + make_interval(secs => p_window_seconds)
+        'reset_at', target_window + make_interval(secs => p_window_seconds)
     );
 END;
 $$;

@@ -11,6 +11,7 @@ import { ParentDefaultsForm } from "@/components/ParentDefaultsForm";
 const PREMIUM_COPY = {
   en: {
     title: "Premium subscription",
+    free: "All features are currently available for free.",
     active: "Active · Stripe sandbox",
     inactive: "No active Premium subscription",
     disabled: "Premium subscriptions are currently unavailable.",
@@ -21,6 +22,7 @@ const PREMIUM_COPY = {
   },
   "zh-CN": {
     title: "高级版订阅",
+    free: "目前所有功能均可免费使用。",
     active: "已开通 · Stripe 测试环境",
     inactive: "暂无有效的高级版订阅",
     disabled: "暂时无法订阅高级版。",
@@ -32,7 +34,7 @@ const PREMIUM_COPY = {
 } as const;
 
 export function AccountPageClient({ premiumStatus, checkoutReturned }: {
-  premiumStatus: "active" | "inactive" | "disabled" | "unavailable";
+  premiumStatus: "free" | "active" | "inactive" | "disabled" | "unavailable";
   checkoutReturned: boolean;
 }) {
   const { t, locale } = useI18n();

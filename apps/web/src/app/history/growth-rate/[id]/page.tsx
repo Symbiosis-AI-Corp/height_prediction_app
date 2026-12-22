@@ -4,7 +4,7 @@ import { notFound } from "next/navigation";
 import { formatMeasurementDate, LOCALE_COOKIE, resolveLocale } from "@notch/core";
 import { WeightExplanation } from "@/components/WeightExplanation";
 import { getOrCreateDbUser } from "@/lib/auth";
-import { getSandboxBilling, hasSandboxPremium } from "@/lib/billing";
+import { canUsePremiumFeatures, getSandboxBilling, isPremiumPaywallEnabled } from "@/lib/billing";
 import { getOwnedChild } from "@/lib/owned-child";
 import { getSupabase } from "@/lib/supabase";
 import { readWeightReport } from "@/lib/weight-report";
@@ -14,7 +14,7 @@ const COPY = {
     back: "Back to History",
     title: "Growth rate analysis",
     locked: "Premium unlocks height and weight trends across dates, plus an AI explanation of the weight report.",
-    billing: "Open sandbox billing",
+    billing: "View Premium subscription",
     unavailable: "Premium checkout is currently unavailable.",
     insufficient: "Log heights on at least two different dates to compare growth over time.",
     days: "Elapsed days",
@@ -41,7 +41,7 @@ const COPY = {
     back: "返回历史记录",
     title: "生长速度分析",
     locked: "高级版提供跨日期的身高和体重趋势，以及体重报告的 AI 解读。",
-    billing: "打开测试结账页面",
+    billing: "查看高级版订阅",
     unavailable: "高级版暂时无法购买。",
     insufficient: "请至少在两个不同日期记录身高，以比较一段时间内的生长情况。",
     days: "间隔天数",
@@ -128,7 +128,7 @@ export default async function GrowthRatePage({ params }: { params: Promise<{ id:
   const locale = resolveLocale((await cookies()).get(LOCALE_COOKIE)?.value);
   const copy = COPY[locale];
   const billingEnabled = Boolean(getSandboxBilling());
-  const premium = billingEnabled && await hasSandboxPremium(user.id);
+  const premium = await canUsePremiumFeatures(user.id);
   const weight = await readWeightReport(child, premium);
   const number = new Intl.NumberFormat(locale, { maximumFractionDigits: 1 });
   return (
@@ -139,7 +139,8 @@ export default async function GrowthRatePage({ params }: { params: Promise<{ id:
         <p className="text-text-secondary">{child.displayName}</p>
         <Link href={`/history/growth-rate/${encodeURIComponent(child.id)}/chat`}
           className="inline-block text-sm font-medium text-primary-700 underline underline-offset-2">
-          {locale === "zh-CN" ? "生长问答（高级版）" : "Growth Chat · Premium"}
+          {locale === "zh-CN" ? `生长问答${isPremiumPaywallEnabled() ? "（高级版）" : ""}`
+            : `Growth Chat${isPremiumPaywallEnabled() ? " · Premium" : ""}`}
         </Link>
         {premium ? (
           <GrowthRateReport userId={user.id} childId={child.id} locale={locale} />
@@ -147,7 +148,7 @@ export default async function GrowthRatePage({ params }: { params: Promise<{ id:
           <>
             <p>{copy.locked}</p>
             {billingEnabled ? (
-              <Link href="/account/billing" className="inline-block rounded-md bg-primary-700 px-4 py-2 font-medium text-white">
+              <Link href="/account#premium" className="inline-block rounded-md bg-primary-700 px-4 py-2 font-medium text-white">
                 {copy.billing}
               </Link>
             ) : <p className="text-sm text-text-secondary">{copy.unavailable}</p>}

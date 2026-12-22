@@ -4,7 +4,7 @@ import { notFound } from "next/navigation";
 import { LOCALE_COOKIE, resolveLocale } from "@notch/core";
 import { PhotoHeightMeasurement } from "@/components/PhotoHeightMeasurement";
 import { getOrCreateDbUser } from "@/lib/auth";
-import { getSandboxBilling, hasSandboxPremium } from "@/lib/billing";
+import { canUsePremiumFeatures, getSandboxBilling } from "@/lib/billing";
 import { getOwnedChild } from "@/lib/owned-child";
 
 export default async function PhotoMeasurementPage({ params }: { params: Promise<{ id: string }> }) {
@@ -15,7 +15,7 @@ export default async function PhotoMeasurementPage({ params }: { params: Promise
   if (!child) notFound();
   const chinese = resolveLocale((await cookies()).get(LOCALE_COOKIE)?.value) === "zh-CN";
   const billing = getSandboxBilling();
-  const premium = billing && await hasSandboxPremium(user.id);
+  const premium = await canUsePremiumFeatures(user.id);
 
   return (
     <div className="w-full max-w-2xl space-y-4">
@@ -27,8 +27,8 @@ export default async function PhotoMeasurementPage({ params }: { params: Promise
       {premium ? <PhotoHeightMeasurement childId={child.id} birth={child.dateOfBirth.slice(0, 10)} /> : (
         <div className="space-y-3 rounded-lg border border-border bg-surface p-5">
           <p>{chinese ? "照片测量是高级版功能。" : "Photo measurement is a Premium feature."}</p>
-          {billing && <Link href="/account/billing" className="text-primary-700 underline">
-            {chinese ? "打开测试结账页面" : "Open sandbox billing"}
+          {billing && <Link href="/account#premium" className="text-primary-700 underline">
+            {chinese ? "查看高级版订阅" : "View Premium subscription"}
           </Link>}
         </div>
       )}
