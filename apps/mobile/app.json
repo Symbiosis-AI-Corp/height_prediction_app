@@ -8,6 +8,7 @@
     "userInterfaceStyle": "light",
     "icon": "./assets/icon.png",
     "ios": {
+      "version": "1.0.1",
       "supportsTablet": false,
       "usesAppleSignIn": true,
       "bundleIdentifier": "ai.heightmaxxing.app",
