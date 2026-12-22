@@ -1,4 +1,4 @@
-import { isMeasurementHeight } from "@notch/core";
+import { isMeasurementHeight } from "./measurements";
 
 export type PhotoPoint = { x: number; y: number };
 

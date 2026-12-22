@@ -21,6 +21,14 @@
       "expo-secure-store",
       "expo-apple-authentication",
       [
+        "expo-image-picker",
+        {
+          "cameraPermission": "Allow Heightmaxxing AI to take a photo for an on-device height estimate.",
+          "photosPermission": "Allow Heightmaxxing AI to choose a photo for an on-device height estimate.",
+          "microphonePermission": false
+        }
+      ],
+      [
         "expo-splash-screen",
         {
           "image": "./assets/splash-icon.png",

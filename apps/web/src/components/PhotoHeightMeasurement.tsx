@@ -2,8 +2,7 @@
 
 import Link from "next/link";
 import { useEffect, useState, type KeyboardEvent, type PointerEvent } from "react";
-import { isMeasurementDate, isMeasurementHeight, measurementDate } from "@notch/core";
-import type { PhotoPoint } from "@/lib/photo-height";
+import { isMeasurementDate, isMeasurementHeight, measurementDate, type PhotoPoint } from "@notch/core";
 import { useI18n } from "@/lib/i18n/context";
 
 const COPY = {

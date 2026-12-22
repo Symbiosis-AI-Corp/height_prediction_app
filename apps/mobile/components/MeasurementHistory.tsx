@@ -1,6 +1,6 @@
 import { useFocusEffect, useRouter } from "expo-router";
 import { useCallback, useRef, useState } from "react";
-import { Alert, StyleSheet, Text, View } from "react-native";
+import { Alert, Platform, StyleSheet, Text, View } from "react-native";
 import {
   deleteMeasurement, fetchChildren, fetchMeasurements, formatHeight, formatMeasurementDate, GenericRequestError,
   isMeasurementDate, isMeasurementHeight, measurementDate, MEASUREMENT_SETTINGS, MEASUREMENT_TIMES,
@@ -8,6 +8,7 @@ import {
 } from "@notch/core";
 
 import { useI18n } from "@/components/i18n";
+import { PhotoHeightEstimator, photoCopy } from "@/components/PhotoHeightEstimator";
 import { useUnits } from "@/components/units";
 import { Button, Card, DateOfBirthField, Field, HeightField, Select, theme } from "@/components/ui";
 import { dobFromIso, dobToIso } from "@/components/ui/DateOfBirthField";
@@ -63,6 +64,8 @@ function ChildMeasurements({ child, openOnLoad }: { child: ChildProfile; openOnL
   const { locale, t } = useI18n();
   const { units } = useUnits();
   const copy = t.measurements;
+  const photo = photoCopy[locale];
+  const [estimating, setEstimating] = useState(false);
   const [records, setRecords] = useState<ChildMeasurement[] | null>(null);
   const [height, setHeight] = useState("");
   const [date, setDate] = useState(() => dobFromIso(measurementDate()));
@@ -79,7 +82,7 @@ function ChildMeasurements({ child, openOnLoad }: { child: ChildProfile; openOnL
   useFocusEffect(useCallback(() => {
     let active = true;
     const pendingRevision = revision.current;
-    fetchMeasurements(child.id).then(rows => {
+    fetchMeasurements(child.id, true).then(rows => {
       if (active && revision.current === pendingRevision) {
         setRecords(rows);
         setLoadFailure(null);
@@ -162,6 +165,16 @@ function ChildMeasurements({ child, openOnLoad }: { child: ChildProfile; openOnL
       <Button onPress={save} disabled={busy}>{copy.save}</Button>
       <Button variant="secondary" disabled={busy} onPress={() => { setAdding(false); setError(""); }}>{t.common.cancel}</Button>
       </> : <Button disabled={busy} onPress={() => setAdding(true)}>{copy.save}</Button>}
+      {!adding && Platform.OS !== "web" ? (
+        <Button variant="secondary" disabled={busy} onPress={() => setEstimating(true)}>{photo.open}</Button>
+      ) : null}
+      {estimating ? (
+        <PhotoHeightEstimator child={child} onClose={() => setEstimating(false)} onSaved={() => {
+          setEstimating(false);
+          revision.current += 1;
+          setAttempt(value => value + 1);
+        }} />
+      ) : null}
       {error ? <Text accessibilityRole="alert" style={styles.error}>{error}</Text> : null}
       {loadFailure ? <>
         <Text accessibilityRole="alert" style={styles.error}>
@@ -176,14 +189,17 @@ function ChildMeasurements({ child, openOnLoad }: { child: ChildProfile; openOnL
           <View style={styles.recordText}>
             <Text style={styles.title}>{formatHeight(row.heightCm, units, t)}</Text>
             <Text style={styles.secondary}>
-              {[formatMeasurementDate(row.measuredOn, locale), row.timeOfDay && copy.times[row.timeOfDay],
+              {[row.kind === "photo_estimate" && photo.label,
+                formatMeasurementDate(row.measuredOn, locale), row.timeOfDay && copy.times[row.timeOfDay],
                 row.setting && copy.settings[row.setting]].filter(Boolean).join(" · ")}
             </Text>
           </View>
           <Button variant="ghost" size="sm" disabled={busy} onPress={() => confirmDelete(row.id)}>{t.common.delete}</Button>
-          <Button variant="secondary" size="sm" disabled={busy} onPress={() => router.push({
-            pathname: "/", params: { child: child.id, measurement: row.id },
-          })}>{copy.predict}</Button>
+          {row.kind !== "photo_estimate" ? (
+            <Button variant="secondary" size="sm" disabled={busy} onPress={() => router.push({
+              pathname: "/", params: { child: child.id, measurement: row.id },
+            })}>{copy.predict}</Button>
+          ) : null}
         </View>
       ))}
       {records?.length === 0 && !loadFailure ? <Text style={styles.secondary}>{copy.empty}</Text> : null}

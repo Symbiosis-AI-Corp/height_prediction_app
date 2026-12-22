@@ -1,12 +1,14 @@
-import { ageAtMeasurement, isMeasurementDate, isMeasurementHeight } from "@notch/core";
+import { ageAtMeasurement, estimatePhotoHeight, isMeasurementDate, isMeasurementHeight } from "@notch/core";
 import { requireDbUser } from "@/lib/auth";
 import { canUsePremiumFeatures, isSameOriginFeatureRequest } from "@/lib/billing";
 import { getOwnedChild } from "@/lib/owned-child";
-import { estimatePhotoHeight } from "@/lib/photo-height";
 import { getSupabase } from "@/lib/supabase";
 
 export async function POST(request: Request, { params }: { params: Promise<{ id: string }> }) {
-  if (!isSameOriginFeatureRequest(request)) return new Response(null, { status: 403 });
+  // Native uses a Clerk bearer token and has no browser session cookie.
+  const nativeBearer = !request.headers.has("cookie") && !request.headers.has("origin") &&
+    !request.headers.has("sec-fetch-site") && /^Bearer \S+$/i.test(request.headers.get("authorization") ?? "");
+  if (!nativeBearer && !isSameOriginFeatureRequest(request)) return new Response(null, { status: 403 });
   const { user, errorResponse } = await requireDbUser();
   if (errorResponse) return errorResponse;
 
