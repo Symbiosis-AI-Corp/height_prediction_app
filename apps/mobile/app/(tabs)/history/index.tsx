@@ -8,6 +8,9 @@ import {
   displayError,
   fetchPredictionHistory,
   formatHeight,
+  formatMeasurementDate,
+  formatWeight,
+  measurementDate,
   groupGrowthHistory,
   heightUnitLabel,
   savedGrowthChartData,
@@ -15,6 +18,7 @@ import {
 } from "@notch/core";
 
 import { useI18n } from "@/components/i18n";
+import { photoCopy } from "@/components/PhotoHeightEstimator";
 import { MeasurementHistory } from "@/components/MeasurementHistory";
 import { RequireAuth } from "@/components/RequireAuth";
 import { useUnits } from "@/components/units";
@@ -79,7 +83,8 @@ function History() {
   const growth = group && forecast
     ? savedGrowthChartData(group, forecast.sex, { units, t }, forecast.id)
     : null;
-  const dateLabel = (row: SavedPredictionSummary) => new Date(row.createdAt).toLocaleString(locale);
+  const dateTime = new Intl.DateTimeFormat(locale, { dateStyle: "medium", timeStyle: "short" });
+  const dateLabel = (row: SavedPredictionSummary) => dateTime.format(new Date(row.createdAt));
 
   return (
     <ScrollView
@@ -92,110 +97,141 @@ function History() {
     >
       <Text style={styles.subtitle}>{t.history.subtitle}</Text>
 
-      <MeasurementHistory key={logRequest ?? logChild} measurementChildId={logChild} />
+      <MeasurementHistory key={logRequest ?? logChild} measurementChildId={logChild}
+        renderRecords={(measurements, child, deleteMeasurement, measurementBusy) => {
+          const entries = [
+            ...predictions.map(prediction => ({
+              kind: "prediction" as const, prediction,
+              day: measurementDate(new Date(prediction.createdAt)), time: Date.parse(prediction.createdAt),
+            })),
+            ...measurements.map(measurement => ({
+              kind: "measurement" as const, measurement, day: measurement.measuredOn, time: 0,
+            })),
+          ].sort((a, b) => b.day.localeCompare(a.day) || b.time - a.time);
 
-      {loading ? <LoadingBlock rows={3} /> : null}
+          return (
+            <>
+              {loading ? <LoadingBlock rows={3} /> : null}
 
-      {error ? (
-        <Card tone="muted" padding="sm">
-          <Text style={styles.error}>{error}</Text>
-        </Card>
-      ) : null}
-
-      {!loading && !error && predictions.length === 0 ? (
-        <EmptyState
-          title={t.history.empty}
-          actionLabel={t.history.runPrediction}
-          onAction={() => router.replace("/")}
-        />
-      ) : null}
-
-      {growth && group && groupKey && forecast ? (
-        <Card>
-          <View style={styles.chart}>
-            <Field label={t.history.chartSubject}>
-              {() => (
-                <Select
-                  presentation="inline"
-                  accessibilityLabel={t.history.chartSubject}
-                  value={groupKey}
-                  options={[...groups].map(([key, rows]) => ({
-                    value: key,
-                    label: rows[0].childName ?? t.history.chartUnlinked(dateLabel(rows[0])),
-                  }))}
-                  onChange={(key) => {
-                    setChartGroup(key);
-                    setChartPrediction("");
-                  }}
-                />
-              )}
-            </Field>
-            {group.length > 1 ? (
-              <Field label={t.history.chartPredictionDate}>
-                {() => (
-                  <Select
-                    accessibilityLabel={t.history.chartPredictionDate}
-                    value={forecast.id}
-                    options={group.map((row) => ({ value: row.id, label: dateLabel(row) }))}
-                    onChange={setChartPrediction}
-                  />
-                )}
-              </Field>
-            ) : null}
-            <GrowthChart
-              key={forecast.id}
-              observed={growth.observed}
-              projectionStart={growth.projectionStart}
-              predicted={growth.predicted}
-              llmPredicted={growth.llmPredicted}
-              referenceBand={growth.referenceBand}
-              sex={forecast.sex}
-              labels={{
-                ...t.results.chart,
-                heightAxis: t.results.chart.heightAxis(heightUnitLabel(units, t)),
-              }}
-            />
-            {growth.predictionChange ? <Text style={styles.body}>{growth.predictionChange}</Text> : null}
-          </View>
-        </Card>
-      ) : null}
-
-      {predictions.map((p) => (
-        <Card key={p.id} padding="md">
-          <View style={styles.rowGap}>
-            <Text style={styles.body}>
-              {p.childName ? `${p.childName} · ` : ""}
-              {p.sex === 1 ? t.common.male : t.common.female}
-              {" · "}
-              {t.history.ageTransition(p.currentAgeYears, p.targetAgeYears)}
-            </Text>
-            <View style={styles.valueRow}>
-              <Text style={styles.value}>{formatHeight(p.predHeightCm, units, t)}</Text>
-              {p.llmPredHeightCm != null ? (
-                <Text style={styles.llm}>
-                  {t.history.llmValue(formatHeight(p.llmPredHeightCm, units, t))}
-                </Text>
+              {error ? (
+                <Card tone="muted" padding="sm">
+                  <Text style={styles.error}>{error}</Text>
+                </Card>
               ) : null}
-            </View>
-            <Text style={styles.muted}>
-              {new Date(p.createdAt).toLocaleString(locale)}
-            </Text>
-            <View style={styles.actions}>
-              <Button
-                size="sm"
-                onPress={() =>
-                  router.push({ pathname: "/results", params: { saved: p.id } })
-                }
-              >
-                {t.common.view}
-              </Button>
-              <Button size="sm" variant="ghost" onPress={() => confirmDelete(p.id)}>
-                {t.common.delete}
-              </Button>
-            </View>
-          </View>
-        </Card>
-      ))}
+
+              {!loading && !error && entries.length === 0 ? (
+                <EmptyState
+                  title={t.history.empty}
+                  actionLabel={t.history.runPrediction}
+                  onAction={() => router.replace("/")}
+                />
+              ) : null}
+
+              {growth && group && groupKey && forecast ? (
+                <Card>
+                  <View style={styles.chart}>
+                    <Field label={t.history.chartSubject}>
+                      {() => (
+                        <Select
+                          presentation="inline"
+                          accessibilityLabel={t.history.chartSubject}
+                          value={groupKey}
+                          options={[...groups].map(([key, rows]) => ({
+                            value: key,
+                            label: rows[0].childName ?? t.history.chartUnlinked(dateLabel(rows[0])),
+                          }))}
+                          onChange={(key) => {
+                            setChartGroup(key);
+                            setChartPrediction("");
+                          }}
+                        />
+                      )}
+                    </Field>
+                    {group.length > 1 ? (
+                      <Field label={t.history.chartPredictionDate}>
+                        {() => (
+                          <Select
+                            accessibilityLabel={t.history.chartPredictionDate}
+                            value={forecast.id}
+                            options={group.map((row) => ({ value: row.id, label: dateLabel(row) }))}
+                            onChange={setChartPrediction}
+                          />
+                        )}
+                      </Field>
+                    ) : null}
+                    <GrowthChart
+                      key={forecast.id}
+                      observed={growth.observed}
+                      projectionStart={growth.projectionStart}
+                      predicted={growth.predicted}
+                      llmPredicted={growth.llmPredicted}
+                      referenceBand={growth.referenceBand}
+                      sex={forecast.sex}
+                      labels={{
+                        ...t.results.chart,
+                        heightAxis: t.results.chart.heightAxis(heightUnitLabel(units, t)),
+                      }}
+                    />
+                    {growth.predictionChange ? <Text style={styles.body}>{growth.predictionChange}</Text> : null}
+                  </View>
+                </Card>
+              ) : null}
+
+              {entries.map(entry => {
+                const prediction = entry.kind === "prediction" ? entry.prediction : undefined;
+                const measurement = entry.kind === "measurement" ? entry.measurement : undefined;
+                const isPhoto = measurement?.kind === "photo_estimate";
+                const height = prediction?.heightCm ?? measurement?.heightCm;
+                const details = measurement ? [
+                  formatMeasurementDate(measurement.measuredOn, locale),
+                  measurement.weightKg == null ? null : formatWeight(measurement.weightKg, units, t),
+                  measurement.timeOfDay && t.measurements.times[measurement.timeOfDay],
+                  measurement.setting && t.measurements.settings[measurement.setting],
+                ].filter(Boolean).join(" · ") : prediction && dateLabel(prediction);
+
+                return (
+                  <Card key={prediction ? `prediction-${prediction.id}` : `measurement-${measurement?.id}`} padding="md">
+                    <View style={styles.rowGap}>
+                      <Text style={styles.body}>
+                        {prediction ? [
+                          prediction.childName,
+                          prediction.sex === 1 ? t.common.male : t.common.female,
+                          t.common.years(prediction.currentAgeYears),
+                        ].filter(Boolean).join(" · ") : [child?.displayName, isPhoto ? photoCopy[locale].label : t.measurements.title].filter(Boolean).join(" · ")}
+                      </Text>
+                      {height != null ? <Text style={styles.value}>
+                        {isPhoto ? formatHeight(height, units, t) : t.history.measuredHeight(formatHeight(height, units, t))}
+                      </Text> : null}
+                      {prediction?.predHeightCm != null ? <Text style={styles.body}>
+                        {t.history.predictedHeight(formatHeight(prediction.predHeightCm, units, t))}
+                      </Text> : null}
+                      {prediction?.llmPredHeightCm != null ? <Text style={styles.llm}>
+                        {t.history.llmValue(formatHeight(prediction.llmPredHeightCm, units, t))}
+                      </Text> : null}
+                      <Text style={styles.muted}>{details}</Text>
+                      <View style={styles.actions}>
+                        {prediction ? (
+                          <Button size="sm" variant="secondary" onPress={() =>
+                            router.push({ pathname: "/results", params: { saved: prediction.id } })
+                          }>{t.common.view}</Button>
+                        ) : measurement && !isPhoto ? (
+                          <Button size="sm" variant="secondary" disabled={measurementBusy} onPress={() => router.push({
+                            pathname: "/", params: { child: measurement.childId, measurement: measurement.id },
+                          })}>{t.measurements.predict}</Button>
+                        ) : null}
+                        <Button size="sm" variant="ghost" disabled={!!measurement && measurementBusy} onPress={() => {
+                          if (prediction) confirmDelete(prediction.id);
+                          if (measurement) deleteMeasurement?.(measurement.id);
+                        }}>{t.common.delete}</Button>
+                      </View>
+                    </View>
+                  </Card>
+                );
+              })}
+            </>
+          );
+        }}
+      />
     </ScrollView>
   );
 }
@@ -211,7 +247,6 @@ const styles = StyleSheet.create({
     color: theme.semantic.textSecondary,
   },
   body: { fontSize: fontSize.sm, color: theme.semantic.textSecondary },
-  valueRow: { flexDirection: "row", alignItems: "baseline", gap: theme.space[2] },
   value: {
     fontSize: fontSize.lg,
     fontWeight: "600",
@@ -221,5 +256,5 @@ const styles = StyleSheet.create({
   llm: { fontSize: fontSize.sm, color: theme.color.accent[700] },
   muted: { fontSize: fontSize.xs, color: theme.semantic.textMuted },
   error: { fontSize: fontSize.sm, color: theme.color.danger[700] },
-  actions: { flexDirection: "row", gap: theme.space[2], marginTop: theme.space[2] },
+  actions: { flexDirection: "row", flexWrap: "wrap", justifyContent: "flex-end", gap: theme.space[2], marginTop: theme.space[2] },
 });

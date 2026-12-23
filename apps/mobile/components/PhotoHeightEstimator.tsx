@@ -1,8 +1,8 @@
 import { randomUUID } from "expo-crypto";
 import * as ImagePicker from "expo-image-picker";
 import { useRef, useState } from "react";
-import { Image, Linking, Modal, Pressable, ScrollView, StyleSheet, Text, useWindowDimensions, View } from "react-native";
-import { SafeAreaView } from "react-native-safe-area-context";
+import { Image, Modal, Pressable, ScrollView, StyleSheet, Text, useWindowDimensions, View } from "react-native";
+import { SafeAreaProvider, SafeAreaView } from "react-native-safe-area-context";
 import {
   apiFetch, estimatePhotoHeight, formatMeasurementDate, measurementDate,
   type ChildProfile, type PhotoPoint,
@@ -45,62 +45,41 @@ export const photoCopy = {
 const emptyPoints = () => Array<PhotoPoint | null>(4).fill(null);
 const clamp = (value: number) => Math.max(0, Math.min(1, value));
 
-export function PhotoHeightEstimator({ child, onClose, onSaved }: {
+export async function pickEstimatePhoto(camera: boolean) {
+  if (camera) {
+    const permission = await ImagePicker.requestCameraPermissionsAsync();
+    if (!permission.granted) return { status: "denied", canAskAgain: permission.canAskAgain } as const;
+  }
+  const options = { mediaTypes: ["images"], quality: 0.8 } satisfies ImagePicker.ImagePickerOptions;
+  const result = camera
+    ? await ImagePicker.launchCameraAsync({ ...options, cameraType: ImagePicker.CameraType.back })
+    : await ImagePicker.launchImageLibraryAsync(options);
+  if (result.canceled) return { status: "cancelled" } as const;
+  const asset = result.assets[0];
+  if (!asset?.width || !asset.height) throw new Error("Invalid photo dimensions");
+  return { status: "selected", asset } as const;
+}
+
+export function PhotoHeightEstimator({ child, photo, onClose, onSaved }: {
   child: ChildProfile;
+  photo: ImagePicker.ImagePickerAsset;
   onClose: () => void;
   onSaved: () => void;
 }) {
   const { locale, t } = useI18n();
   const copy = photoCopy[locale];
   const window = useWindowDimensions();
-  const [photo, setPhoto] = useState<ImagePicker.ImagePickerAsset>();
   const [reference, setReference] = useState("");
   const [points, setPoints] = useState(emptyPoints);
   const [selected, setSelected] = useState(0);
   const [review, setReview] = useState<{ heightCm: number; measuredOn: string; recordId: string }>();
   const [error, setError] = useState("");
-  const [showSettings, setShowSettings] = useState(false);
+  const [imageFailed, setImageFailed] = useState(false);
   const [busy, setBusy] = useState(false);
   const pending = useRef(false);
-  const aspect = photo ? photo.width / photo.height : 1;
+  const aspect = photo.width / photo.height;
   const width = Math.max(1, Math.min(window.width - 2 * theme.space[5], 440 * aspect));
   const geometry = { referenceCm: Number(reference.replace(",", ".")), aspect, points };
-
-  async function selectPhoto(camera: boolean) {
-    if (pending.current) return;
-    pending.current = true;
-    setBusy(true);
-    setError("");
-    setShowSettings(false);
-    try {
-      if (camera) {
-        const permission = await ImagePicker.requestCameraPermissionsAsync();
-        if (!permission.granted) {
-          setError(copy.permission);
-          setShowSettings(!permission.canAskAgain);
-          return;
-        }
-      }
-      const options = { mediaTypes: ["images"], quality: 0.8 } satisfies ImagePicker.ImagePickerOptions;
-      const result = camera
-        ? await ImagePicker.launchCameraAsync({ ...options, cameraType: ImagePicker.CameraType.back })
-        : await ImagePicker.launchImageLibraryAsync(options);
-      if (result.canceled) return;
-      const asset = result.assets[0];
-      if (!asset?.width || !asset.height) {
-        setError(copy.imageFailed);
-        return;
-      }
-      setPhoto(asset);
-      setPoints(emptyPoints());
-      setSelected(0);
-    } catch {
-      setError(copy.imageFailed);
-    } finally {
-      pending.current = false;
-      setBusy(false);
-    }
-  }
 
   function reviewEstimate() {
     const heightCm = estimatePhotoHeight(geometry);
@@ -138,73 +117,72 @@ export function PhotoHeightEstimator({ child, onClose, onSaved }: {
 
   return (
     <Modal animationType="slide" onRequestClose={() => { if (!pending.current) onClose(); }}>
-      <SafeAreaView style={styles.screen}>
-        <ScrollView contentContainerStyle={styles.content} keyboardShouldPersistTaps="handled">
-          <Text accessibilityRole="header" style={styles.heading}>{review ? copy.review : copy.open}</Text>
-          <Text style={styles.body}>{child.displayName}</Text>
-          {review ? (
-            <Card>
-              <View style={styles.contentStack}>
-                <Text style={styles.heading}>{new Intl.NumberFormat(locale).format(review.heightCm)} cm</Text>
-                <Text style={styles.body}>{formatMeasurementDate(review.measuredOn, locale)}</Text>
-                <Text style={styles.body}>{copy.approximate}</Text>
-                <Button onPress={saveEstimate} disabled={busy}>{copy.save}</Button>
-                <Button variant="secondary" disabled={busy} onPress={() => { setReview(undefined); setError(""); }}>
-                  {copy.back}
-                </Button>
-              </View>
-            </Card>
-          ) : (
-            <>
-              <Text style={styles.body}>{copy.setup}</Text>
-              <Text style={styles.body}>{copy.local}</Text>
-              <Button disabled={busy} onPress={() => selectPhoto(true)}>{copy.take}</Button>
-              <Button variant="secondary" disabled={busy} onPress={() => selectPhoto(false)}>{copy.choose}</Button>
-              {photo ? (
-                <>
-                  <Field label={copy.reference}>
-                    {() => <Input accessibilityLabel={copy.reference} keyboardType="decimal-pad"
-                      value={reference} onChangeText={(value) => { setReference(value); setError(""); }} />}
-                  </Field>
-                  <Text style={styles.body}>{copy.place}</Text>
-                  <View style={styles.pointButtons}>
-                    {copy.points.map((label, index) => (
-                      <Button key={label} size="sm" variant={index === selected ? "primary" : "secondary"}
-                        onPress={() => setSelected(index)}>
-                        {`${index + 1}. ${label}${points[index] ? " ✓" : ""}`}
-                      </Button>
-                    ))}
-                  </View>
-                  <Pressable style={[styles.photo, { width, height: width / aspect }]}
-                    accessibilityLabel={copy.points[selected]} onPress={({ nativeEvent }) => {
-                      const point = { x: clamp(nativeEvent.locationX / width), y: clamp(nativeEvent.locationY * aspect / width) };
-                      setPoints(previous => previous.map((value, index) => index === selected ? point : value));
-                      const next = points.findIndex((value, index) => index !== selected && !value);
-                      if (next !== -1) setSelected(next);
-                      setError("");
-                    }}>
-                    <View style={StyleSheet.absoluteFill} pointerEvents="none">
-                      <Image source={{ uri: photo.uri }} style={StyleSheet.absoluteFill} resizeMode="stretch"
-                        onError={() => { setPhoto(undefined); setError(copy.imageFailed); }} />
-                      {points.map((point, index) => point ? (
-                        <View key={index} style={[styles.marker, { left: point.x * width - 11, top: point.y * width / aspect - 11 }]}>
-                          <Text style={styles.markerText}>{index + 1}</Text>
-                        </View>
-                      ) : null)}
-                    </View>
-                  </Pressable>
-                  <Button disabled={!reference.trim() || points.some(point => !point)} onPress={reviewEstimate}>
-                    {copy.review}
+      <SafeAreaProvider>
+        <SafeAreaView style={styles.screen}>
+          <ScrollView contentContainerStyle={styles.content} keyboardShouldPersistTaps="handled">
+            <Text accessibilityRole="header" style={styles.heading}>{review ? copy.review : copy.open}</Text>
+            <Text style={styles.body}>{child.displayName}</Text>
+            {review ? (
+              <Card>
+                <View style={styles.contentStack}>
+                  <Text style={styles.heading}>{new Intl.NumberFormat(locale).format(review.heightCm)} cm</Text>
+                  <Text style={styles.body}>{formatMeasurementDate(review.measuredOn, locale)}</Text>
+                  <Text style={styles.body}>{copy.approximate}</Text>
+                  <Button onPress={saveEstimate} disabled={busy}>{copy.save}</Button>
+                  <Button variant="secondary" disabled={busy} onPress={() => { setReview(undefined); setError(""); }}>
+                    {copy.back}
                   </Button>
-                </>
-              ) : null}
-            </>
-          )}
-          {error ? <Text accessibilityRole="alert" style={styles.error}>{error}</Text> : null}
-          {showSettings ? <Button variant="secondary" onPress={() => { void Linking.openSettings(); }}>{copy.settings}</Button> : null}
-          <Button variant="ghost" disabled={busy} onPress={onClose}>{t.common.cancel}</Button>
-        </ScrollView>
-      </SafeAreaView>
+                </View>
+              </Card>
+            ) : (
+              <>
+                <Text style={styles.body}>{copy.setup}</Text>
+                <Text style={styles.body}>{copy.local}</Text>
+                {!imageFailed ? (
+                  <>
+                    <Field label={copy.reference}>
+                      {() => <Input accessibilityLabel={copy.reference} keyboardType="decimal-pad"
+                        value={reference} onChangeText={(value) => { setReference(value); setError(""); }} />}
+                    </Field>
+                    <Text style={styles.body}>{copy.place}</Text>
+                    <View style={styles.pointButtons}>
+                      {copy.points.map((label, index) => (
+                        <Button key={label} size="sm" variant={index === selected ? "primary" : "secondary"}
+                          onPress={() => setSelected(index)}>
+                          {`${index + 1}. ${label}${points[index] ? " ✓" : ""}`}
+                        </Button>
+                      ))}
+                    </View>
+                    <Pressable style={[styles.photo, { width, height: width / aspect }]}
+                      accessibilityLabel={copy.points[selected]} onPress={({ nativeEvent }) => {
+                        const point = { x: clamp(nativeEvent.locationX / width), y: clamp(nativeEvent.locationY * aspect / width) };
+                        setPoints(previous => previous.map((value, index) => index === selected ? point : value));
+                        const next = points.findIndex((value, index) => index !== selected && !value);
+                        if (next !== -1) setSelected(next);
+                        setError("");
+                      }}>
+                      <View style={StyleSheet.absoluteFill} pointerEvents="none">
+                        <Image source={{ uri: photo.uri }} style={StyleSheet.absoluteFill} resizeMode="stretch"
+                          onError={() => { setImageFailed(true); setError(copy.imageFailed); }} />
+                        {points.map((point, index) => point ? (
+                          <View key={index} style={[styles.marker, { left: point.x * width - 11, top: point.y * width / aspect - 11 }]}>
+                            <Text style={styles.markerText}>{index + 1}</Text>
+                          </View>
+                        ) : null)}
+                      </View>
+                    </Pressable>
+                    <Button disabled={!reference.trim() || points.some(point => !point)} onPress={reviewEstimate}>
+                      {copy.review}
+                    </Button>
+                  </>
+                ) : null}
+              </>
+            )}
+            {error ? <Text accessibilityRole="alert" style={styles.error}>{error}</Text> : null}
+            <Button variant="ghost" disabled={busy} onPress={onClose}>{t.common.cancel}</Button>
+          </ScrollView>
+        </SafeAreaView>
+      </SafeAreaProvider>
     </Modal>
   );
 }

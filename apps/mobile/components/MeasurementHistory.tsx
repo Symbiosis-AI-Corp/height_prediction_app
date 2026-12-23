@@ -1,19 +1,27 @@
+import type { ImagePickerAsset } from "expo-image-picker";
 import { useFocusEffect, useRouter } from "expo-router";
-import { useCallback, useRef, useState } from "react";
-import { Alert, Platform, StyleSheet, Text, View } from "react-native";
+import { useCallback, useRef, useState, type ReactNode } from "react";
+import { Alert, Linking, Platform, StyleSheet, Text, View } from "react-native";
 import {
-  deleteMeasurement, fetchChildren, fetchMeasurements, formatHeight, formatMeasurementDate, GenericRequestError,
+  deleteMeasurement, fetchChildren, fetchMeasurements, GenericRequestError,
   isMeasurementDate, isMeasurementHeight, measurementDate, MEASUREMENT_SETTINGS, MEASUREMENT_TIMES,
   saveMeasurement, type ChildMeasurement, type ChildProfile, type MeasurementInput,
 } from "@notch/core";
 
 import { useI18n } from "@/components/i18n";
-import { PhotoHeightEstimator, photoCopy } from "@/components/PhotoHeightEstimator";
+import { PhotoHeightEstimator, photoCopy, pickEstimatePhoto } from "@/components/PhotoHeightEstimator";
 import { useUnits } from "@/components/units";
 import { Button, Card, DateOfBirthField, Field, HeightField, Select, theme } from "@/components/ui";
 import { dobFromIso, dobToIso } from "@/components/ui/DateOfBirthField";
 
-export function MeasurementHistory({ measurementChildId }: { measurementChildId?: string }) {
+type RenderRecords = (
+  records: ChildMeasurement[],
+  child?: ChildProfile,
+  onDelete?: (id: string) => void,
+  busy?: boolean,
+) => ReactNode;
+
+export function MeasurementHistory({ measurementChildId, renderRecords }: { measurementChildId?: string; renderRecords: RenderRecords }) {
   const router = useRouter();
   const { t } = useI18n();
   const [children, setChildren] = useState<ChildProfile[] | null>(null);
@@ -30,14 +38,14 @@ export function MeasurementHistory({ measurementChildId }: { measurementChildId?
   }, [attempt]));
 
   const child = children?.find(item => item.id === childId) ?? children?.[0];
-  return (
+  const header = (form?: ReactNode) => (
     <Card>
       <View style={styles.stack}>
         <Text accessibilityRole="header" style={styles.title}>{t.measurements.title}</Text>
         {failed ? (
           <>
             <Text accessibilityRole="alert" style={styles.error}>{t.measurements.loadFailed}</Text>
-            <Button variant="secondary" onPress={() => { setFailed(false); setAttempt(attempt + 1); }}>
+            <Button variant="secondary" onPress={() => { setFailed(false); setAttempt(value => value + 1); }}>
               {t.measurements.retry}
             </Button>
           </>
@@ -47,7 +55,7 @@ export function MeasurementHistory({ measurementChildId }: { measurementChildId?
               {() => <Select presentation="inline" accessibilityLabel={t.measurements.child} value={child.id}
                 options={children.map(item => ({ value: item.id, label: item.displayName }))} onChange={setChildId} />}
             </Field>
-            <ChildMeasurements key={child.id} child={child} openOnLoad={child.id === measurementChildId && child.id === childId} />
+            {form}
           </>
         ) : (
           <Button variant="secondary" onPress={() => router.push("/children/new")}>
@@ -57,15 +65,26 @@ export function MeasurementHistory({ measurementChildId }: { measurementChildId?
       </View>
     </Card>
   );
+
+  return !failed && child ? (
+    <ChildMeasurements key={child.id} child={child} openOnLoad={child.id === measurementChildId}
+      renderForm={header} renderRecords={renderRecords} />
+  ) : <>{header()}{renderRecords([])}</>;
 }
 
-function ChildMeasurements({ child, openOnLoad }: { child: ChildProfile; openOnLoad: boolean }) {
-  const router = useRouter();
+function ChildMeasurements({ child, openOnLoad, renderForm, renderRecords }: {
+  child: ChildProfile;
+  openOnLoad: boolean;
+  renderForm: (form: ReactNode) => ReactNode;
+  renderRecords: RenderRecords;
+}) {
   const { locale, t } = useI18n();
   const { units } = useUnits();
   const copy = t.measurements;
   const photo = photoCopy[locale];
-  const [estimating, setEstimating] = useState(false);
+  const [image, setImage] = useState<ImagePickerAsset>();
+  const [picking, setPicking] = useState(false);
+  const pickerOpen = useRef(false);
   const [records, setRecords] = useState<ChildMeasurement[] | null>(null);
   const [height, setHeight] = useState("");
   const [date, setDate] = useState(() => dobFromIso(measurementDate()));
@@ -94,6 +113,29 @@ function ChildMeasurements({ child, openOnLoad }: { child: ChildProfile; openOnL
     });
     return () => { active = false; };
   }, [child.id, attempt]));
+
+  async function openPicker(camera: boolean) {
+    if (pickerOpen.current) return;
+    pickerOpen.current = true;
+    setPicking(true);
+    setError("");
+    try {
+      const result = await pickEstimatePhoto(camera);
+      if (result.status === "selected") setImage(result.asset);
+      if (result.status === "denied") {
+        if (result.canAskAgain) setError(photo.permission);
+        else Alert.alert(photo.permission, undefined, [
+          { text: t.common.cancel, style: "cancel" },
+          { text: photo.settings, onPress: () => { void Linking.openSettings().catch(() => setError(photo.permission)); } },
+        ]);
+      }
+    } catch {
+      setError(photo.imageFailed);
+    } finally {
+      pickerOpen.current = false;
+      setPicking(false);
+    }
+  }
 
   async function save() {
     if (busy) return;
@@ -147,62 +189,49 @@ function ChildMeasurements({ child, openOnLoad }: { child: ChildProfile; openOnL
 
   return (
     <>
-      {adding ? <>
-      <HeightField autoFocus valueCm={height} onChangeCm={setHeight} units={units} t={t}
-        metricLabel={t.units.heightLabel} groupLabel={t.units.heightGroupLabel} />
-      <DateOfBirthField label={copy.date} value={date} onChange={setDate}
-        yearsBack={Math.max(0, new Date().getFullYear() - Number(birth.slice(0, 4)))} />
-      <Field label={copy.time}>
-        {() => <Select accessibilityLabel={copy.time} value={time ?? ""}
-          options={[{ value: "", label: copy.unknown }, ...MEASUREMENT_TIMES.map(value => ({ value, label: copy.times[value] }))]}
-          onChange={value => setTime(MEASUREMENT_TIMES.find(item => item === value) ?? null)} />}
-      </Field>
-      <Field label={copy.setting}>
-        {() => <Select accessibilityLabel={copy.setting} value={setting ?? ""}
-          options={[{ value: "", label: copy.unknown }, ...MEASUREMENT_SETTINGS.map(value => ({ value, label: copy.settings[value] }))]}
-          onChange={value => setSetting(MEASUREMENT_SETTINGS.find(item => item === value) ?? null)} />}
-      </Field>
-      <Button onPress={save} disabled={busy}>{copy.save}</Button>
-      <Button variant="secondary" disabled={busy} onPress={() => { setAdding(false); setError(""); }}>{t.common.cancel}</Button>
-      </> : <Button disabled={busy} onPress={() => setAdding(true)}>{copy.save}</Button>}
-      {!adding && Platform.OS !== "web" ? (
-        <Button variant="secondary" disabled={busy} onPress={() => setEstimating(true)}>{photo.open}</Button>
-      ) : null}
-      {estimating ? (
-        <PhotoHeightEstimator child={child} onClose={() => setEstimating(false)} onSaved={() => {
-          setEstimating(false);
+      {renderForm(<>
+        {adding ? <>
+          <HeightField autoFocus valueCm={height} onChangeCm={setHeight} units={units} t={t}
+            metricLabel={t.units.heightLabel} groupLabel={t.units.heightGroupLabel} />
+          <DateOfBirthField label={copy.date} value={date} onChange={setDate}
+            yearsBack={Math.max(0, new Date().getFullYear() - Number(birth.slice(0, 4)))} />
+          <Field label={copy.time}>
+            {() => <Select accessibilityLabel={copy.time} value={time ?? ""}
+              options={[{ value: "", label: copy.unknown }, ...MEASUREMENT_TIMES.map(value => ({ value, label: copy.times[value] }))]}
+              onChange={value => setTime(MEASUREMENT_TIMES.find(item => item === value) ?? null)} />}
+          </Field>
+          <Field label={copy.setting}>
+            {() => <Select accessibilityLabel={copy.setting} value={setting ?? ""}
+              options={[{ value: "", label: copy.unknown }, ...MEASUREMENT_SETTINGS.map(value => ({ value, label: copy.settings[value] }))]}
+              onChange={value => setSetting(MEASUREMENT_SETTINGS.find(item => item === value) ?? null)} />}
+          </Field>
+          <Button onPress={save} disabled={busy}>{copy.save}</Button>
+          <Button variant="secondary" disabled={busy} onPress={() => { setAdding(false); setError(""); }}>{t.common.cancel}</Button>
+        </> : <Button disabled={busy || picking} onPress={() => setAdding(true)}>{copy.save}</Button>}
+        {!adding && Platform.OS !== "web" ? (
+          <>
+            <Button variant="secondary" disabled={busy || picking} onPress={() => openPicker(true)}>{photo.open}</Button>
+            <Button variant="ghost" disabled={busy || picking} onPress={() => openPicker(false)}>{photo.choose}</Button>
+          </>
+        ) : null}
+        {error ? <Text accessibilityRole="alert" style={styles.error}>{error}</Text> : null}
+        {loadFailure ? <>
+          <Text accessibilityRole="alert" style={styles.error}>
+            {loadFailure === "unavailable" ? copy.unavailable : copy.loadFailed}
+          </Text>
+          {loadFailure === "retry" && (
+            <Button variant="secondary" onPress={() => { setLoadFailure(null); setAttempt(value => value + 1); }}>{copy.retry}</Button>
+          )}
+        </> : records === null ? <Text style={styles.secondary}>{t.history.loading}</Text> : null}
+      </>)}
+      {renderRecords(records ?? [], child, confirmDelete, busy)}
+      {image ? (
+        <PhotoHeightEstimator child={child} photo={image} onClose={() => setImage(undefined)} onSaved={() => {
+          setImage(undefined);
           revision.current += 1;
           setAttempt(value => value + 1);
         }} />
       ) : null}
-      {error ? <Text accessibilityRole="alert" style={styles.error}>{error}</Text> : null}
-      {loadFailure ? <>
-        <Text accessibilityRole="alert" style={styles.error}>
-          {loadFailure === "unavailable" ? copy.unavailable : copy.loadFailed}
-        </Text>
-        {loadFailure === "retry" && (
-          <Button variant="secondary" onPress={() => { setLoadFailure(null); setAttempt(value => value + 1); }}>{copy.retry}</Button>
-        )}
-      </> : records === null ? <Text style={styles.secondary}>{t.history.loading}</Text> : null}
-      {records?.map(row => (
-        <View key={row.id} style={styles.record}>
-          <View style={styles.recordText}>
-            <Text style={styles.title}>{formatHeight(row.heightCm, units, t)}</Text>
-            <Text style={styles.secondary}>
-              {[row.kind === "photo_estimate" && photo.label,
-                formatMeasurementDate(row.measuredOn, locale), row.timeOfDay && copy.times[row.timeOfDay],
-                row.setting && copy.settings[row.setting]].filter(Boolean).join(" · ")}
-            </Text>
-          </View>
-          <Button variant="ghost" size="sm" disabled={busy} onPress={() => confirmDelete(row.id)}>{t.common.delete}</Button>
-          {row.kind !== "photo_estimate" ? (
-            <Button variant="secondary" size="sm" disabled={busy} onPress={() => router.push({
-              pathname: "/", params: { child: child.id, measurement: row.id },
-            })}>{copy.predict}</Button>
-          ) : null}
-        </View>
-      ))}
-      {records?.length === 0 && !loadFailure ? <Text style={styles.secondary}>{copy.empty}</Text> : null}
     </>
   );
 }
@@ -212,6 +241,4 @@ const styles = StyleSheet.create({
   title: { color: theme.semantic.textPrimary, fontWeight: "600" },
   secondary: { color: theme.semantic.textSecondary },
   error: { color: theme.color.danger[700] },
-  record: { flexDirection: "row", flexWrap: "wrap", alignItems: "center", gap: theme.space[3] },
-  recordText: { flex: 1 },
 });
