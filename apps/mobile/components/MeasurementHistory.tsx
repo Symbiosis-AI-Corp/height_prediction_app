@@ -130,7 +130,7 @@ function ChildMeasurements({ child, openOnLoad, renderForm, renderRecords }: {
         ]);
       }
     } catch {
-      setError(photo.imageFailed);
+      setError(camera ? photo.cameraFailed : photo.imageFailed);
     } finally {
       pickerOpen.current = false;
       setPicking(false);
